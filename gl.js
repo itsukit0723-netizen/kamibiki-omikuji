@@ -25,7 +25,11 @@ vec3 voro(vec2 x){vec2 n=floor(x),f=fract(x),mg,mr;float md=8.;
 `;
 
 const BG_FS = GLSL_COMMON + `
-uniform vec2 R; uniform float T,E,H,CA,W,X,F,CY; uniform vec3 P,C; uniform int M;
+uniform vec2 R; uniform float T,E,H,CA,W,X,F,CY; uniform vec3 P,C; uniform int M; uniform vec4 V;
+vec3 hue(float t){return mix(irid(t),C*(.86+.26*sin(t*6.2831853*2.)),CA);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float bx(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,q.y),0.);}
+float torii(vec2 u){float d=bx(vec2(abs(u.x)-.60-.05*(.7-u.y)*.5,u.y+.25),vec2(.062,.95));d=min(d,bx(u-vec2(0,.40),vec2(.76,.045)));float k=u.y-.70-.13*u.x*u.x;d=min(d,bx(vec2(u.x,k),vec2(.98,.072)));return min(d,bx(u-vec2(0,.55),vec2(.05,.12)));}
 float blob(vec2 p,vec2 c,float s){p-=c;return exp(-dot(p,p)/(s*s));}
 vec3 idle(vec2 p){
   vec2 w=vec2(vn(p*2.1+T*.09),vn(p*2.1+9.-T*.08))-.5;
@@ -92,11 +96,71 @@ vec3 divine(vec2 p){
   float hr=exp(-abs(r-.56-.012*sin(T))*90.)+.6*exp(-abs(r-.60)*160.);c=mix(c,vec3(.93,.64,.15),clamp(hr,0.,1.)*.9);
   c+=vec3(1.,.95,.8)*exp(-r*3.4)*.5;
   return c*.93;}
+// 千本鳥居のトンネル。V=(進んだ距離, 速さ, 最後の門, 扉の開き)
+vec3 tunnel(vec2 p){
+  vec2 q=p-vec2(.05*sin(V.x*.21),CY+.04*cos(V.x*.17));q*=rot(.10*sin(V.x*.13));float r=length(q)+1e-3,a=atan(q.y,q.x),dep=.42/r;
+  float h=pn(a,9.,dep*1.3+V.x*.55)*1.5+pn(a,23.,dep*2.+V.x*.55)*.35,f=h*5.+dep*.6,b=fract(f),w=fwidth(f);
+  float ln=pow(b,5.)*smoothstep(0.,w*1.5+.001,1.-b)*smoothstep(.9,.25,w);
+  vec3 c=hue(floor(f)*.13+dep*.08)*(ln*1.25+pow(b,2.)*.16)*smoothstep(.03,.30,r);
+  float st=pow(pn(a,149.,V.x*.5+dep*.25),6.)*3.2+pow(pn(a,61.,V.x*.3+dep*.1),5.)*1.4;c+=(hue(a*.1591549)+.25)*st*V.y*smoothstep(.05,.5,r);
+  c+=(hue(.3)+.5)*exp(-r*(11.-6.*V.y))*(.55+V.y*.9)*(1.-V.z*.8);
+  float sp=2.4,k0=fract(V.x/sp);
+  for(int i=5;i>=0;i--){float dz=(float(i)+1.-k0)*sp-.25;if(dz<.12)continue;float s=1.25/dz;vec2 u=(q+vec2(0,.05*s))/s;float d=torii(u);float fog=smoothstep(13.,2.,dz)*(1.-smoothstep(.2,1.,V.z));
+    float px=fwidth(u.x)*1.2;c=mix(c,vec3(.01,.0,.02),smoothstep(px,-px,d)*fog*.92);
+    c+=hue(float(i)*.11-floor(V.x/sp)*.11+.2)*(exp(-abs(d)*26.)*.95+exp(-abs(d)*90.)*1.2)*fog;}
+  if(V.z>.001){float s=.13+V.z*.60;vec2 u=(q+vec2(0,.03))/s;float d=torii(u),px=fwidth(u.x)*1.2,vis=smoothstep(0.,.15,V.z);
+    float in_=step(abs(u.x),.60)*step(u.y,.36)*step(-1.2,u.y),op=V.w*.62;
+    float seam=abs(u.x);vec3 lt=mix(hue(u.y*.4+T*.2),vec3(1),.62)*(1.1+.3*pn(a,40.,T));
+    vec2 dv=vec2((abs(u.x)-op)*1.,u.y);float dl=length(dv-vec2(0.,-.36));float df=dl*13.+vn(dv*3.)*1.6,db=fract(df);
+    vec3 door=vec3(.02,.012,.04)+hue(floor(df)*.12)*pow(db,6.)*.8;door+=hue(.5)*exp(-abs(dl-.17)*70.)*1.1;door*=.8+.2*step(.02,dv.x);
+    vec3 gate=seam<op?lt:door;gate+=(hue(.1)+.6)*exp(-max(seam-op,0.)*(26.-V.w*16.))*(.35+V.w*8.);
+    c=mix(c,gate,in_*vis);c=mix(c,vec3(.015,0,.02),smoothstep(px,-px,d)*vis);c+=hue(.2+u.x*.2)*(exp(-abs(d)*20.)+exp(-abs(d)*80.)*1.4)*vis;
+    float ray=pow(pn(a,71.,T*.5),3.);c+=(hue(a*.1591549)+.4)*ray*V.w*3.*exp(-r*1.2);}
+  return c;}
+// 大鈴。V=(振れ, 鳴ってからの秒, ひび, 大きさ)
+vec3 suzu(vec2 p){
+  vec2 q=p-vec2(0,CY-.04);float r=length(q),a=atan(q.y,q.x);vec3 c=vec3(0);
+  float wv=vn(p*3.+T*.1)*.16;float f=(r+wv)*9.-T*.35,b=fract(f);c+=hue(floor(f)*.12)*pow(b,6.)*.30*smoothstep(1.5,.2,r);
+  for(int i=0;i<4;i++){float R0=V.y*1.5-float(i)*.13;if(R0>0.)c+=(hue(float(i)*.17+a*.1591549)+.15)*exp(-pow((r+wv*.5-R0)*(17.-float(i)*2.),2.))*1.15*exp(-V.y*1.5);}
+  if(V.w<.01)return c;
+  vec2 pv=vec2(0,CY+1.05);vec2 u=(p-pv)*rot(V.x)+vec2(0,1.05);u/=V.w;float L=.37,d=length(u);
+  float rp=step(abs(u.x),.045)*step(L*1.12,u.y);if(rp>0.){float s=sin((u.y*2.+u.x*5.)*26.);c=mix(vec3(.05,.02,.08),hue(u.y*.6)*1.1+.1,smoothstep(-.2,.5,s))*(1.-abs(u.x)*12.);}
+  float rg=abs(length(u-vec2(0,L*1.16))-.060)-.020;c=mix(c,hue(.3)*.6+.5*pow(.5+.5*sin(u.x*60.+T),3.),smoothstep(.005,-.005,rg));
+  if(d<L){vec2 n=u/L;float z=sqrt(max(0.,1.-dot(n,n)));float e=n.x*.7+n.y*1.1+z*.8+V.x*1.4;
+    vec3 m=mix(hue(e*.55+.1)*.75,vec3(.92,.94,1.),pow(.5+.5*sin(e*5.),3.)*.75)*(.25+.85*z)+vec3(1)*pow(max(0.,dot(normalize(vec3(n,z)),normalize(vec3(-.4,.6,.75)))),26.)*1.3;
+    float ey=n.y+.10+.22*n.x*n.x;m*=1.-.75*exp(-abs(abs(ey)-.075)*70.);m=mix(m,m*1.25+.06,smoothstep(.07,.05,abs(ey)));
+    float sl=max(abs(n.x)-.05,n.y+.30);float ho=min(length(n-vec2(0,-.36))-.13,sl);m=mix(m,vec3(.01,0,.02),smoothstep(.015,-.015,ho));
+    vec3 v=voro(n*3.1+7.);float g=smoothstep(d/L-.1,d/L+.12,V.z*1.25);m+=(hue(v.y*.3)+.8)*(exp(-v.x*42.)*2.2+exp(-v.x*9.)*.5)*g;
+    m+=hue(.2)*pow(1.-z,3.)*1.2;c=m;}
+  else c+=hue(a*.1591549)*exp(-(d-L)*13.)*(.35+V.z*1.6);
+  return c;}
+// 日食。V=(影のずれ, コロナ, 光の輪, 大きさ)
+vec3 eclipse(vec2 p){
+  vec2 q=p-vec2(0,CY);float r=length(q),a=atan(q.y,q.x),L=.34*V.w+.001;vec2 mo=vec2(V.x*L*2.15,V.x*L*.7);
+  float ray=pn(a,17.,T*.25+r)*.6+pn(a,47.,T*.4)*.4;float co=exp(-max(r-L,0.)*(6.2-min(V.y,2.4)*1.9))*(.35+ray*1.1)*(.35+V.y);
+  vec3 c=(hue(a*.1591549+r*.8)*1.1+.12)*co*step(L,r);
+  float f=(r+vn(p*4.+T*.1)*.12)*13.-T*.4,b=fract(f);c+=hue(floor(f)*.1)*pow(b,7.)*exp(-r*1.3)*(.3+V.y*.4)*step(L,r);
+  if(r<L){vec2 n=q/L;float z=sqrt(1.-dot(n,n));float g=vn(n*3.+vec2(T*.2,0))*2.2+vn(n*7.-T*.15);float gb=fract(g*2.2);c=mix(hue(g*.25),vec3(1.),.45)*(.65+.5*z)+hue(g*.3)*pow(gb,6.)*.7;}
+  float md=length(q-mo)-L*1.015,px=fwidth(r)*1.5;c=mix(c,vec3(.002,0,.006),smoothstep(px,-px,md));c+=hue(.2)*exp(-abs(md)*110.)*.35;
+  if(V.z>0.){vec2 dp=q-vec2(.707,.707)*L;float dd=length(dp);c+=vec3(1)*exp(-dd*(26.-V.z*23.))*V.z*2.6;c+=(hue(a*.1591549)+.5)*exp(-abs(r-L)*60.)*V.z*2.;float fl=exp(-abs(dp.y+dp.x)*30.)+exp(-abs(dp.y-dp.x)*30.);c+=fl*exp(-dd*2.4)*V.z;}
+  return c;}
+// 花火の夜：水面に等高線がうつる。V=(火の高さ, 照り返し, 位置)
+vec3 night(vec2 p){
+  float hz=-.52;vec3 c=vec3(.004,.003,.012)*(1.+p.y);vec2 st=p*24.;c+=step(.985,h21(floor(st)))*smoothstep(.25,0.,length(fract(st)-.5))*.35*step(hz,p.y);
+  float d=length(p-vec2(V.z,V.w*1.6));c+=hue(d*.4)*V.y*exp(-d*2.1)*.5+(hue(.2)+.8)*V.y*V.y*exp(-d*11.)*1.3;
+  if(p.y<hz){float y=hz-p.y+.03;vec2 u=vec2(p.x/y*.16,1./y*.35+T*.25);float f=(vn(u*vec2(2.5,1.6))+vn(u*5.)*.3)*6.,b=fract(f),w=fwidth(f);c+=hue(floor(f)*.12)*pow(b,5.)*smoothstep(.9,.2,w)*(.22+V.y*1.5*exp(-abs(p.x-V.z)*1.6))*smoothstep(0.,.1,y);}
+  c+=hue(.2)*exp(-abs(p.y-hz)*90.)*(.15+V.y*.6);return c;}
+// 運勢の滝。V=(流れ, 速さ)
+vec3 flow(vec2 p){
+  float y=p.y*(.55-V.y*.35)+V.x*.12;float f=(vn(vec2(p.x*4.6,y*2.4))+vn(vec2(p.x*11.,y*1.2+4.))*.35)*7.,b=fract(f),w=fwidth(f);
+  vec3 c=hue(floor(f)*.12)*(pow(b,5.)*smoothstep(0.,w*1.5,1.-b)*.8+pow(b,2.)*.10);
+  float s=pow(vn(vec2(p.x*46.,p.y*.5+V.x*.5)),7.)*3.;c+=(hue(p.x*.4)+.2)*s*V.y;c*=.30+.9*smoothstep(.10,.55,abs(p.x));
+  return c*smoothstep(1.15,.35,abs(p.y))+hue(.2)*exp(-abs(p.y-CY)*9.)*.07;}
 void main(){
   vec2 p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y*.62);
   vec3 c=vec3(0);
   if(X<.999)c=idle(p);
-  if(X>.001){vec3 d=M==1?gold(p):M==2?doom(p):M==3?blast(p):M==4?hole(p):divine(p);c=mix(c,d,X);}
+  if(X>.001){vec3 d=M==1?gold(p):M==2?doom(p):M==3?blast(p):M==4?hole(p):M==5?divine(p):M==6?tunnel(p):M==7?suzu(p):M==8?eclipse(p):M==9?night(p):flow(p);c=mix(c,d,X);}
   float g=h21(gl_FragCoord.xy+fract(T*7.)*91.)-.5;
   float l=dot(c,vec3(.3,.6,.1));c+=g*(.05+.11*smoothstep(0.,.35,l)*(1.-.8*smoothstep(.45,.9,l)));
   O=vec4(c,1);}

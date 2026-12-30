@@ -9,7 +9,7 @@ const DPR = Math.min(devicePixelRatio || 1, 2);
 
 /* ---------- 保存（このスマホの中だけ） ---------- */
 const KEY = 'kamibiki.v1';
-let S = { players: [], turn: 0, owned: {}, log: [], pity: 0, gap: 0, chain: 0, tapBest: 0, sound: true, deck: [] };
+let S = { players: [], turn: 0, owned: {}, log: [], pity: 0, gap: 0, chain: 0, sound: true, deck: [] };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const day = t => { const d = new Date(t); return d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate(); };
@@ -21,7 +21,7 @@ const current = () => S.players[S.turn % (S.players.length || 1)] || '';
 
 /* ---------- 音：収録した楽器の音源を鳴らす ---------- */
 const Snd = (() => {
-  const names = ['rip', 'open', 'pick', 'tap', 'swish', 'land', 'heart', 'up1', 'up2', 'up3', 'n', 'kyo', 'chu', 'dai', 'daikyo', 'baku', 'mu', 'kami', 'rise', 'sure', 'stop', 'crack', 'don', 'bell', 'crown'];
+  const names = ['rip', 'open', 'pick', 'tap', 'swish', 'land', 'heart', 'up1', 'up2', 'up3', 'n', 'kyo', 'chu', 'dai', 'daikyo', 'baku', 'mu', 'kami', 'rise', 'sure', 'stop', 'crack', 'don', 'bell', 'crown', 'gan', 'boom', 'dud', 'whis', 'tk'];
   const raw = {}, buf = {}; let ac, out, lid;
   for (const n of names) raw[n] = fetch(`se/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
   const unlock = () => {
@@ -35,10 +35,10 @@ const Snd = (() => {
   };
   addEventListener('pointerup', unlock); addEventListener('click', unlock); addEventListener('keydown', unlock);
   return {
-    play(n, { vol = 1, rate = 1, from = 0, dur } = {}) {
+    play(n, { vol = 1, rate = 1, from = 0, dur, to, sec = 1 } = {}) {
       if (!ac || !buf[n] || !S.sound) return null;
       const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime;
-      s.buffer = buf[n]; s.playbackRate.value = rate; s.connect(g).connect(out);
+      s.buffer = buf[n]; s.playbackRate.value = rate; if (to) { s.playbackRate.setValueAtTime(rate, t); s.playbackRate.linearRampToValueAtTime(to, t + sec); } s.connect(g).connect(out);
       if (dur) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + dur * .6); g.gain.linearRampToValueAtTime(0, t + dur); s.start(t, from, dur + .02); }
       else { g.gain.value = vol; s.start(t, from); }
       return { fade(sec = .25) { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + sec); s.stop(n + sec + .05); } };
@@ -58,7 +58,8 @@ const TINT = [[.80, .80, 1], [.22, .50, 1], [1, .70, .18], [1, .36, .78], [1, .9
 // 期待の光：青 緑 赤 金 虹
 const HOPE = [[.27, .53, 1], [.10, .95, .48], [1, .12, .15], [1, .72, .16], [1, .45, .85]], HOPE_N = ['青', '緑', '赤', '金', '虹'];
 const css = c => `rgb(${c.map(v => Math.round(v * 255))})`;
-const bgG = makeGL($('bg'), BG_FS, ['R', 'T', 'E', 'H', 'CA', 'W', 'X', 'F', 'CY', 'P', 'C', 'M']);
+const bgG = makeGL($('bg'), BG_FS, ['R', 'T', 'E', 'H', 'CA', 'W', 'X', 'F', 'CY', 'P', 'C', 'M', 'V']);
+const V = [0, 0, 0, 0]; // 筋書きごとのカメラや動きの値
 const B = { c: [...TINT[0]], tc: TINT[0], ca: 0, tca: 0, e: .35, te: .35, x: 0, tx: 0, m: 1, f0: 0, h: 0, w: -1, cy: .05, tcy: .05, px: 0, py: 0, pz: 0, tpz: 0, q: 1.15 };
 const T0 = performance.now(); let T = 0;
 const fxMode = (m, x = 1) => { if (B.x < .02 || B.m === m) { B.m = m; } else { B.x = 0; B.m = m; } B.f0 = T; B.tx = x; };
@@ -72,7 +73,7 @@ function drawBG(dt) {
   const w = Math.max(80, innerWidth * B.q | 0), h = Math.max(80, innerHeight * B.q | 0), g = bgG.gl, u = bgG.u;
   bgG.size(w, h);
   g.uniform2f(u.R, w, h); g.uniform1f(u.T, T + 20); g.uniform1f(u.E, B.e); g.uniform1f(u.H, B.h); g.uniform1f(u.CA, B.ca); g.uniform1f(u.W, B.w);
-  g.uniform1f(u.X, B.x); g.uniform1f(u.F, T - B.f0); g.uniform1f(u.CY, B.cy); g.uniform1i(u.M, B.m); g.uniform3f(u.P, B.px, B.py, B.pz); g.uniform3fv(u.C, B.c);
+  g.uniform1f(u.X, B.x); g.uniform1f(u.F, T - B.f0); g.uniform1f(u.CY, B.cy); g.uniform1i(u.M, B.m); g.uniform3f(u.P, B.px, B.py, B.pz); g.uniform3fv(u.C, B.c); g.uniform4fv(u.V, V);
   bgG.draw();
 }
 addEventListener('pointermove', e => { const s = Math.min(innerWidth, innerHeight * .62); B.px = (e.clientX - innerWidth / 2) / s; B.py = -(e.clientY - innerHeight / 2) / s; if (e.pressure > 0 || e.pointerType === 'mouse') B.tpz = 1; }, { passive: true });
@@ -85,7 +86,7 @@ const PAL = { gold: ['#ffe28a', '#ffc13b', '#fff6d6', '#d98a14', '#e3262f'], iri
 function burst(kind, n, o = {}) {
   if (RM) n = Math.ceil(n * .3);
   const { x = innerWidth / 2, y = innerHeight * .46, sp = 700, pal = PAL.plain, up = 0, spread = Math.PI * 2, dir = -Math.PI / 2, w = 0 } = o;
-  for (let i = 0; i < n && ps.length < 420; i++) {
+  for (let i = 0; i < n && ps.length < 760; i++) {
     const a = dir + (R() - .5) * spread, v = sp * (.25 + R() * .85);
     ps.push({ k: kind, x: x + (R() - .5) * w, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - up, r: R() * 6.28, vr: (R() - .5) * 14, f: R() * 6.28, vf: 4 + R() * 9, s: kind === 'foil' ? 5 + R() * 9 : kind === 'shard' ? 14 + R() * 40 : 1 + R() * 2.2, c: pick(pal), l: 0, L: kind === 'foil' ? 2.2 + R() * 2 : kind === 'ash' ? 3 + R() * 3 : .5 + R() * .9,
       v: kind === 'shard' ? Array.from({ length: 3 + (R() * 2 | 0) }, (_, j, a2) => [j / 4 * 6.28 + R() * .9, .5 + R() * .6]) : null });
@@ -103,7 +104,7 @@ function drawFX(dt) {
     const a = clamp((p.L - p.l) / (p.L * .4), 0, 1);
     if (p.k === 'spark') {
       fc.globalCompositeOperation = 'lighter'; fc.globalAlpha = a; fc.strokeStyle = p.c; fc.lineWidth = p.s; fc.lineCap = 'round';
-      fc.beginPath(); fc.moveTo(p.x, p.y); fc.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); fc.stroke();
+      fc.beginPath(); fc.moveTo(p.x, p.y); fc.lineTo(p.x - p.vx * (p.tr || .035), p.y - p.vy * (p.tr || .035)); fc.stroke();
     } else if (p.k === 'ash') { fc.globalCompositeOperation = 'lighter'; fc.globalAlpha = a * (.5 + .5 * Math.sin(p.f)); fc.fillStyle = p.c; fc.fillRect(p.x, p.y, p.s * 1.3, p.s * 1.3); }
     else {
       fc.globalCompositeOperation = 'source-over'; fc.globalAlpha = a; fc.save(); fc.translate(p.x, p.y); fc.rotate(p.r); const c = Math.cos(p.f); fc.scale(p.k === 'foil' ? 1 : .4 + Math.abs(c) * .6, p.k === 'foil' ? c : 1);
@@ -126,7 +127,7 @@ $('skip').onclick = () => { if (!run) return; run.skip = true; run.snd?.fade(.15
 
 /* ---------- カード ---------- */
 const cardG = makeCardGL($('cardCv')), card = $('card'), inner = card.querySelector('.inner');
-const K = { on: false, look: null, rot: 0, trot: 0, tx: 0, ty: 0, gx: 0, gy: 0, hold: false, phase: '', beat: 0, jit: 0 };
+const K = { on: false, look: null, rot: 0, trot: 0, tx: 0, ty: 0, gx: 0, gy: 0, hold: false, beat: 0, jit: 0 };
 let CW = 300, PW = 200;
 function setFace(c) {
   const g = gradeOf(c), n = c.g; K.look = cardLook(c); K.card = c;
@@ -148,7 +149,7 @@ function drawCard(dt) {
 }
 B.cq = 1;
 // 結果が出たカードは、指で傾けて箔を光らせられる
-const point = e => { if (K.phase === 'peel') { K.gx = K.gy = 0; return; } const r = card.getBoundingClientRect(); K.gx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1) * 1.15; K.gy = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1) * -1.15; };
+const point = e => { const r = card.getBoundingClientRect(); K.gx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1) * 1.15; K.gy = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1) * -1.15; };
 card.addEventListener('pointerdown', e => { K.hold = true; point(e); });
 card.addEventListener('pointermove', e => { if (!K.hold && e.pointerType !== 'mouse') return; K.hold = true; point(e); });
 for (const n of ['pointerup', 'pointercancel', 'pointerleave']) card.addEventListener(n, () => K.hold = false);
@@ -207,25 +208,18 @@ function draw() {
   const pool = CARDS.filter(c => c.g === g), low = Math.min(...pool.map(c => seen[c.id] || 0));
   const c = force?.id ? CARDS[force.id - 1] : pick(pool.filter(c => (seen[c.id] || 0) === low)), t = gradeOf(c).tier;
   /* ここから下は見せ方だけ。結果はもう決まっている */
-  // 最後に残る光と、そこまでの道のり
-  const hope = force?.hope ?? (S.pity >= PITY - 1 ? 4 : weigh(LIGHTS[t ? g : 'n'])), path = [];
-  if (hope) { const mid = [1, 2, 3].filter(i => i < hope).sort(() => R() - .5).slice(0, (R() < .6) + (R() < .4)); path.push(...mid.sort(), hope); }
-  const play = R() < (force?.play ?? [0, .14, .55, .7, .6][hope]);
-  let tearTo = 0; if (path.length > (play ? 1 : 0) && R() < .55) tearTo = path.shift();
-  const steps = path.map((to, i) => ({ to, way: play && i === path.length - 1 ? fresh('play', ['tap', 'hold']) : fresh('way', ['beat', 'cut', 'quake', 'dark', 'twin']) }));
-  if (!hope && R() < .24) steps.push({ to: 0, way: fresh('way', ['beat', 'quake', 'twin', 'cut']) }); // 何も起きないこともある
-  if (force?.way) steps.splice(0, 9, { to: hope, way: force.way });
+  // 最後に残る光と、そこまでの段
+  const hope = force?.hope ?? (g === 'kami' || S.pity >= PITY - 1 ? 4 : weigh(LIGHTS[t ? g : 'n'])), path = [];
+  if (hope) { const mid = [1, 2, 3].filter(i => i < hope).sort(() => R() - .5).slice(0, (R() < .75) + (R() < .5)); path.push(...mid.sort(), hope); }
+  // 終わったと見せて復活
+  const F = { kami: [.6, 'sue', 'kyo', 'sho'], mu: [.25, 'sho', 'dai'], baku: [.3, 'kichi', 'sho'], daikyo: [.3, 'dai'], dai: [.25, 'sho', 'kyo'], chu: [.14, 'sue'] }[g];
+  let fake = null; if (F && (force?.fake ?? R() < F[0])) { const k = pick(F.slice(1)); fake = pick(CARDS.filter(x => x.g === k)); }
+  const tearTo = !fake && path.length > 1 && R() < .5 ? path.shift() : 0;
   // パックの異変
-  const n = [R() < .35, R() < .75, 1 + (R() < .4), 2, 2 + (R() < .5)][hope] | 0, om = new Set(), kinds = ['shake', 'bell', 'label', ...(hope > 1 ? ['crack', 'freeze'] : [])];
+  const n = [R() < .3, R() < .7, 1, 2, 2][hope] | 0, om = new Set(), kinds = ['shake', 'bell', 'label', ...(hope > 1 ? ['crack', 'freeze'] : [])];
   while (om.size < n) om.add(fresh('omen', kinds.filter(k => !om.has(k)))); if (force?.omen) force.omen.forEach(k => om.add(k));
-  // 化け方。ladder は駆け上がる運勢名
-  const F = { kami: [['blank', .5], ['fake', .22, 'sue', 'kyo'], ['ladder', .28, 'sue']], mu: [['blank', .7], ['fake', .3, 'dai', 'chu']], baku: [['', .4], ['fake', .3, 'kichi', 'sho', 'dai'], ['ladder', .3, 'sho']],
-    daikyo: [['', .55], ['fake', .45, 'dai']], dai: [['', .62], ['fake', .18, 'sho', 'kyo'], ['ladder', .2, 'sho']], chu: [['', .85], ['fake', .15, 'sho', 'sue']] }[g];
-  let twist = '', fake = null; if (F) { const f = force?.twist != null ? F.find(x => x[0] === force.twist) || F[0] : F[weigh(F.map(x => x[1]))]; twist = f[0]; if (f.length > 2) { const k = pick(f.slice(2)); fake = pick(CARDS.filter(x => x.g === k)); } }
-  const LAD = ['sho', 'chu', 'dai', 'baku', 'kami'], ladder = twist === 'ladder' ? LAD.slice(1, LAD.indexOf(g)) : [];
-  // めくっている途中で、下の字が書き変わる（吉⇔凶）
-  const word = twist === 'blank' ? '' : (fake ? gradeOf(fake) : gradeOf(c)).name, swap = word && (force?.swap ?? R() < (hope > 1 ? .2 : .09)) ? word.slice(0, -1) + (word.endsWith('凶') ? '吉' : '凶') : '';
-  return { c, t, hope, steps, tearTo, om, twist, fake, ladder, word, swap, tease: !t && R() < .1 };
+  const story = force?.story || fresh('story', RM ? ['bell', 'hanabi', 'sun'] : Object.keys(STORY));
+  return { c, t, hope, path, tearTo, om, fake, story, heal: !t && !fake && (force?.heal ?? R() < .1) };
 }
 
 /* ---------- 破る ---------- */
@@ -370,24 +364,128 @@ const CINE = {
     fadeOut(b, 300); await wait(360);
   },
 };
-const cleanup = () => { slam.textContent = ''; $('veil').getAnimations().forEach(a => a.cancel()); $('doors').style.display = 'none'; [...$('doors').children].forEach(e => e.getAnimations().forEach(a => a.cancel())); };
+const cleanup = () => { hooks.clear(); $('falls')?.remove(); $('cracks')?.remove(); slam.textContent = ''; $('veil').getAnimations().forEach(a => a.cancel()); $('doors').style.display = 'none'; [...$('doors').children].forEach(e => e.getAnimations().forEach(a => a.cancel())); };
 const AFTER = { dai: [1, .62], daikyo: [2, .75], baku: [3, .55], mu: [4, 1], kami: [5, 1] };
 
-/* ---------- 焦らし ---------- */
+/* ---------- 演出の土台 ---------- */
 const setTint = c => document.documentElement.style.setProperty('--tint', css(c));
 const pal = lv => lv === 4 ? PAL.irid : [css(HOPE[lv]), '#fff'];
-function glow(lv) { B.tc = HOPE[lv]; B.tca = lv === 4 ? .15 : .92; B.te = .4 + lv * .13; setTint(HOPE[lv]); const w = $('who'); w.textContent = lv === 4 ? '虹の光　SSR以上 確定' : `${HOPE_N[lv]}の光　期待度${ODDS[lv]}％`; w.className = 'lit'; }
-const beat = async (r = 1) => { Snd.play('heart', { rate: r }); K.beat = 1; B.h = 1; buzz(25); await wait(230 / r); K.beat = .7; await wait(420 / r); };
-// 光が一段上がる
-async function promote(lv) {
-  glow(lv); wave(); B.h = 1.6; K.beat = 1.9; Snd.play(lv === 4 ? 'sure' : 'up' + Math.min(lv, 3)); buzz(lv > 2 ? [60, 30, 60, 30, 120] : [40, 30, 80]); shake(6 + lv * 5);
-  flash(lv === 4 ? '#fff' : css(HOPE[lv]), 480, lv === 2 ? .38 : .55); burst('spark', 40 + lv * 25, { pal: pal(lv), sp: 900 + lv * 100 }); if (lv > 2) burst('foil', 50, { pal: lv === 4 ? PAL.irid : PAL.gold, sp: 1100 });
-  slot.style.opacity = .28; const u = el('div', 'pct' + (lv === 4 ? ' rain word' : '')), b = el('b', '', lv === 4 ? '確定' : '0％'); u.append(el('span', '', lv === 4 ? 'SSR以上' : HOPE_N[lv] + 'の光　期待度'), b); slam.append(u);
-  u.animate([{ opacity: 0, transform: 'scale(2.2)' }, { opacity: 1, transform: 'scale(.95)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 230, fill: 'forwards', easing: 'cubic-bezier(.5,0,.9,.5)' });
-  if (lv < 4) for (let i = 1; i <= 9; i++) { b.textContent = Math.round(ODDS[lv] * (1 - (1 - i / 9) ** 2)) + '％'; await wait(40); }
-  await wait(lv === 4 ? 1050 : 620); slot.style.opacity = ''; await fadeOut(u, 180);
+const hooks = new Set(); // 毎フレーム動かすもの
+const every = f => { hooks.add(f); return () => hooks.delete(f); };
+const tween = (ms, f, e = x => x) => new Promise(r => { const my = run, t0 = performance.now(); (function k() { const v = my?.skip || run !== my ? 1 : Math.min(1, (performance.now() - t0) / ms); f(e(v)); if (v < 1) requestAnimationFrame(k); else r(); })(); });
+const eIn = x => x * x * x, eOut = x => 1 - (1 - x) ** 3, eIO = x => x * x * (3 - 2 * x);
+const scene = (m, ...v) => { B.m = m; B.x = 0; B.tx = 1; B.f0 = T; v.forEach((x, i) => V[i] = x); };
+const tone = lv => { B.tc = HOPE[lv]; B.tca = lv === 4 ? 0 : 1; setTint(HOPE[lv]); };
+const rise = sec => Snd.play('rise', { from: Math.max(0, 4.1 - sec) });
+const hush = () => { Snd.lid(0); };
+// 光が一段上がる。言葉では説明しない
+function step(lv, o = {}) {
+  tone(lv); B.h = 1.6; Snd.play(lv === 4 ? 'sure' : 'up' + Math.min(lv, 3)); buzz(lv > 2 ? [60, 30, 60, 30, 120] : [40, 30, 80]); shake(7 + lv * 5);
+  flash(lv === 4 ? '#fff' : css(HOPE[lv]), 480, lv === 2 ? .38 : .5); burst('spark', 50 + lv * 30, { pal: pal(lv), sp: 1000 + lv * 160, ...o }); if (lv > 2) burst('foil', 60, { pal: lv === 4 ? PAL.irid : PAL.gold, sp: 1300, ...o });
 }
-const still = async ms => { Snd.lid(1); $('bg').style.opacity = .12; await wait(ms); Snd.lid(0); $('bg').style.opacity = 1; };
+const dark = (ms = 200, o = 1) => { const v = $('veil'); v.style.background = '#000'; return v.animate([{ opacity: 0 }, { opacity: o }], { duration: ms, fill: 'forwards' }); };
+const away = async (ms = 520) => { Snd.play('swish', { rate: .8 }); const a = slot.animate([{ transform: 'none' }, { transform: 'translateY(3%) scale(1.09)', offset: .35, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'translateY(-4%) scale(.02) rotate(160deg)', opacity: .9 }], { duration: ms }); await wait(ms - 20); slot.style.visibility = 'hidden'; a.cancel(); };
+
+/* ---------- 筋書き ----------
+   p.path の色を順に通り、最後の瞬間に win（弾ける）か、しぼむかが決まる */
+const STORY = {
+  // 一　千本鳥居：等高線のトンネルを加速し、最後の門が開くか
+  async gate(p, win) {
+    scene(6, 0, 0, 0, 0); const g = { sp: 1.5 }, stop = every(dt => { V[0] += g.sp * dt; V[1] = clamp((g.sp - 3) / 13, 0, 1); }); await away();
+    await tween(650, v => g.sp = 1.5 + v * 6, eIn);
+    for (const [i, lv] of p.path.entries()) {
+      const a = g.sp; Snd.lid(1); await tween(420, v => g.sp = lerp(a, .5, v), eOut); await wait(130); Snd.lid(0); // スロー
+      step(lv); Snd.play('don'); await tween(260, v => g.sp = lerp(.5, 11 + i * 4, v)); await wait(560);
+    }
+    if (!p.path.length) await wait(380);
+    const big = p.hope > 1, ms = big ? 1500 : 620, a = g.sp, s = rise(ms / 1000); B.cy = B.tcy; await tween(ms, v => { g.sp = a * (1 - v) ** 1.6; V[2] = eIO(v); }); s?.fade(.05);
+    if (big) { await wait(520); Snd.play('heart', { vol: 2 }); await tween(320, v => V[3] = .035 * Math.sin(v * Math.PI)); await wait(420); Snd.play('heart', { vol: 2.4, rate: .9 }); await tween(420, v => V[3] = .06 * Math.sin(v * Math.PI / 2)); await wait(260); } else await wait(160);
+    if (win) { Snd.play('open'); Snd.play('don', { rate: .7 }); shake(22, 500); buzz(120); flash('#fff', 500, .85); await tween(260, v => { V[3] = .06 + v * 1.1; V[2] = 1 + v * .9; }, eIn); burst('spark', 90, { pal: pal(p.hope), sp: 1700 }); }
+    else { await tween(big ? 380 : 200, v => V[3] = .02 + v * .17, eOut); if (big) await wait(200); const o = V[3]; await tween(90, v => V[3] = o * (1 - v), eIn); Snd.play('dud'); Snd.play('don', { rate: .6 }); shake(9, 260); buzz(50); await wait(big ? 360 : 140); } // 開きかけて、閉まる
+    stop();
+  },
+  // 二　運勢の滝：名前が流れ落ち、止まりかけて、もう一つ滑る
+  async falls(p, win, c) {
+    const nm = ['sue', 'chu', 'kyo', 'baku', 'sho', 'dai', 'kichi', 'daikyo', 'mu'], me = c.g; scene(10, 0, 0, 0, 0); await away(420);
+    const end = me === 'kami' ? 'baku' : me, i0 = nm.indexOf(end), L = nm.length, box = el('div'); box.id = 'falls'; const rows = Array.from({ length: 7 }, () => { const e = el('div'); box.append(e); return e; }); document.body.append(box);
+    let x = 0, sp = 0, last = 0; const at = i => nm[((i % L) + L) % L];
+    const paint = () => { const b = Math.round(x), blur = clamp((sp - 5) / 22, 0, 1); V[0] = x * .9; V[1] = blur; if (b !== last) { last = b; if (sp < 24 || b % 2) Snd.play('tk', { vol: clamp(1.1 - sp / 40, .35, 1), rate: .9 + Math.min(sp, 30) * .012 }); if (sp < 9) buzz(8); }
+      rows.forEach((e, k) => { const i = b + k - 3, d = i - x, g = at(i); if (e.g !== g) { e.g = g; e.textContent = GRADES[g].name; e.style.color = TINT_G[g]; } const a = d * .5; e.style.transform = `translateY(${-Math.sin(clamp(a, -1.5, 1.5)) * 46}vh) scale(${Math.max(.1, Math.cos(clamp(a, -1.5, 1.5))) * (1 + (1 - Math.min(1, Math.abs(d))) * .35)},${Math.max(.05, Math.cos(clamp(a, -1.5, 1.5))) * (1 + blur * .9)})`; e.style.opacity = Math.max(0, 1 - Math.abs(d) * .3) * (1 - blur * .45); }); };
+    const go = (to, ms, e) => { const a = x; let pv = x, pt = performance.now(); return tween(ms, v => { x = lerp(a, to, v); const n = performance.now(); sp = lerp(sp, Math.abs(x - pv) / Math.max(.001, (n - pt) / 1000), .5); pv = x; pt = n; paint(); }, e); };
+    const next = (from, k) => { let i = Math.ceil(from); while (((i % L) + L) % L !== k) i++; return i; };
+    x = pick([0, 2, 4]); await go(x + 16, 620, eIn);
+    // 止まりかける → 光が上がって、また流れだす
+    for (const lv of p.path) { const near = Math.round(x + 9); await go(near + .42, 900, eOut); Snd.lid(1); await wait(230); Snd.lid(0); step(lv); B.f0 = T; await go(x + 19 + lv * 3, 560, eIn); }
+    const goal = next(x + 12, i0), big = p.hope > 1, up = R() < .5, s = big ? rise(2.3) : null;
+    if (big) { // 手前で止まる、または行きすぎる
+      const stopAt = up ? goal - 1 : goal + 1; await go(stopAt + (up ? .06 : -.06), 2100, x => 1 - (1 - x) ** 3.4); s?.fade(.05); Snd.lid(1); const a = x; Snd.play('heart', { vol: 2 }); await wait(520); await tween(620, v => { x = a + (up ? 1 : -1) * (.46 * v + Math.sin(v * 38) * .012); sp = 1; paint(); }, eIO); Snd.play('heart', { vol: 2.2 }); await wait(330); Snd.lid(0); await go(goal, 170, eIn);
+    } else await go(goal, p.path.length ? 1150 : 900, x => 1 - (1 - x) ** 2.6);
+    sp = 0; x = goal; paint(); Snd.play(win ? 'don' : 'land', { rate: .8 }); buzz(60); shake(win ? 16 : 5); rows.forEach((e, k) => { if (k !== 3) e.animate([{ opacity: e.style.opacity }, { opacity: 0 }], { duration: 160, fill: 'forwards' }); }); rows[3].animate([{ scale: 1.9 }, { scale: 1.3 }], { duration: 200, easing: EASE, fill: 'forwards' }); await wait(win ? 420 : 480); box.animate([{ opacity: 1 }, { opacity: 0, transform: win ? 'scale(1.8)' : 'none' }], { duration: 160, fill: 'forwards' }); await wait(150); box.remove();
+  },
+  // 三　大鈴：一振りごとに響きが広がる。最後の一振りが鳴るか
+  async bell(p, win) {
+    scene(7, 0, 9, 0, 0); const stop = every(dt => V[1] += dt); let a = .1; await Promise.all([away(420), tween(520, v => V[3] = v, eOut)]);
+    const swing = async (amp, back, fwd) => { const s = V[0]; await tween(back, v => V[0] = lerp(s, amp, v), eIO); await tween(fwd, v => V[0] = lerp(amp, -amp * .55, v), eIn); };
+    const hum = amp => { const h = every(() => { V[0] = -amp * .55 * Math.cos(V[1] * 5) * Math.exp(-V[1] * 1.3); }); return h; };
+    const seq = [p.tearTo, ...p.path];
+    for (const [i, lv] of seq.entries()) { a = Math.min(.42, .22 + i * .08); await swing(i % 2 ? -a : a, 330 + i * 60, 170); V[1] = 0; Snd.play('gan', { rate: .84 + i * .11 }); if (i) step(lv); else { tone(lv); B.h = 1; buzz(40); shake(6); } V[2] = i * .16; const h = hum(i % 2 ? -a : a); await wait(i ? 720 : 480); h(); }
+    const big = p.hope > 1, d = seq.length % 2 ? -1 : 1, s0 = V[0], s = big ? rise(1.5) : null;
+    await tween(big ? 1500 : 420, v => { V[0] = lerp(s0, d * (big ? .5 : .4), v); V[3] = 1 + v * (big ? .3 : .08); }, eIO); s?.fade(.04); await wait(big ? 520 : 90);
+    const e = V[0]; Snd.play('swish', { rate: .7 }); await tween(big ? 260 : 190, v => V[0] = lerp(e, 0, v), eIn);
+    if (win) { V[1] = 0; Snd.play('gan', { rate: .7, vol: 1.3 }); Snd.play('crack'); shake(26, 600); buzz(160); await tween(300, v => V[2] = .3 + v * .7); flash('#fff', 520, .85); burst('shard', 34, { pal: [...pal(p.hope), '#8890a8'], sp: 1500 }); burst('spark', 90, { pal: pal(p.hope), sp: 1700 }); V[3] = 0; }
+    else { Snd.play('dud'); const z = V[3]; await tween(big ? 520 : 260, v => { V[0] = Math.sin(v * 12) * .05 * (1 - v); V[3] = z - v * .1; }); await tween(160, v => V[3] = (z - .1) * (1 - v)); }
+    stop();
+  },
+  // 四　花火：上がって、消えて、一拍。大輪か、不発か
+  async hanabi(p, win) {
+    scene(9, 0, 0, 0, 0); await away(400); const W = innerWidth, H = innerHeight;
+    const shot = async (lv, ms, y, x = W / 2) => { const c = pal(lv), s = Snd.play('whis', { rate: .8, to: 1.9, sec: ms / 1000, vol: .55 }); let e = 0; await tween(ms, v => { const k = 1 - (1 - v) ** 2.2, px = x + Math.sin(v * 15) * 7 * (1 - v), py = lerp(H + 20, y, k); V[0] = k; if ((e += 1) % 1 === 0) { burst('spark', 4, { x: px, y: py, sp: 170, dir: Math.PI / 2, spread: .8, pal: c }); ps.push({ k: 'ash', x: px, y: py, vx: 0, vy: 30, r: 0, vr: 0, f: 1.57, vf: 0, s: 6, c: '#fff', l: 0, L: .3 }); } }); s?.fade(.06); };
+    const bloom = (lv, size, x, y) => { const c = pal(lv), n = [46, 70, 100, 150, 210][lv]; tone(lv); B.h = 1.5; V[1] = 1; V[2] = (x - W / 2) / W; V[3] = .5 - y / H;
+      for (let i = 0; i < n * 1.25 && ps.length < 760; i++) { const a = R() * 6.283, q = i % 4 === 0, v = size * (q ? .45 : Math.sqrt(1 - (R() * 2 - 1) ** 2)) * (.96 + R() * .08); // 球に散らして、奥行きを出す
+        ps.push({ k: 'spark', tr: .10, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, r: 0, vr: 0, f: 0, vf: 0, s: 2.6 + lv * .5, c: q ? '#fff' : pick(c), l: 0, L: 1.1 + R() * .6 + lv * .15 }); } };
+    const fall = every(dt => V[1] *= Math.exp(-dt * 2.2)), seq = [p.tearTo, ...p.path], big = p.hope > 1;
+    for (const [i, lv] of seq.entries()) { if (i === 0 && !p.path.length) break; const x = W * (i % 2 ? .66 : .36), y = H * (.40 - i * .035); await shot(lv, 520 + i * 60, y, x); await wait(110); Snd.play('boom', { rate: 1.25 - i * .12, vol: .7 + i * .1 }); bloom(lv, 560 + i * 330, x, y); if (i) step(lv, { x, y }); buzz(40 + i * 25); await wait(480 + i * 90); }
+    await shot(p.hope, big ? 1650 : 720, H * .36); // 上がりきって、火が消える
+    clearAir(.25); Snd.lid(1); B.te = 0; await wait(big ? 1000 : 260); Snd.lid(0);
+    if (win) { Snd.play('boom', { rate: .75, vol: 1.3 }); flash('#fff', 520, .8); shake(28, 700); buzz(180); bloom(p.hope, 2300, W / 2, H * .4); await wait(210); bloom(p.hope, 1500, W / 2, H * .4); await wait(420); }
+    else { Snd.play('dud'); burst('spark', 7, { y: H * .36, sp: 130, pal: ['#99a'] }); for (let i = 0; i < 9; i++) ps.push({ k: 'ash', x: W / 2 + (R() - .5) * 40, y: H * .36, vx: (R() - .5) * 30, vy: 40, r: 0, vr: 0, f: R() * 6, vf: 2, s: 3, c: '#889', l: 0, L: 1 }); await wait(big ? 520 : 240); }
+    fall();
+  },
+  // 五　日食：影が太陽を食べていく。重なりきるか、すり抜けるか
+  async sun(p, win) {
+    scene(8, 1, .25, 0, 0); await Promise.all([away(420), tween(620, v => V[3] = v, eOut)]); const fade = every(dt => V[1] = lerp(V[1], .3, 1 - Math.exp(-dt * 1.6))), N = p.path.length, big = p.hope > 1;
+    let m = 1; const to = (x, ms, e = eIO) => { const a = m; return tween(ms, v => { m = lerp(a, x, v); V[0] = m; }, e); };
+    await to(.8, 420); for (const [i, lv] of p.path.entries()) { Snd.lid(1); await to(.8 - (i + 1) * .5 / N, 640, eIn); await wait(90); Snd.lid(0); V[1] = 1.3 + i * .25; step(lv); Snd.play('don', { rate: .75 }); await wait(560); }
+    const s = rise(big ? 1.9 : .7); await to(big ? .055 : .12, big ? 1900 : 700, eOut); s?.fade(.04); if (big) { Snd.play('heart', { vol: 2 }); await wait(520); Snd.play('heart', { vol: 2.3, rate: .9 }); await to(.02, 560); await wait(240); }
+    if (win) { await to(0, 90); B.tca = 1; V[1] = 0; Snd.play('stop'); await wait(big ? 460 : 160); Snd.play('gan', { rate: .75, vol: 1.2 }); shake(22, 600); buzz(160); tone(p.hope); await tween(420, v => { V[2] = v; V[1] = v * 2.4; }, eIn); flash('#fff', 520, .85); burst('spark', 100, { pal: pal(p.hope), sp: 1800 }); }
+    else { Snd.play('swish', { rate: .75 }); await to(-1.25, big ? 620 : 380, eIO); Snd.play('land'); }
+    fade();
+  },
+};
+
+// ひび：画面そのものが割れていく
+function crackle() {
+  const cv = el('canvas'); cv.id = 'cracks'; const W = cv.width = innerWidth * DPR, H = cv.height = innerHeight * DPR, x = cv.getContext('2d'); document.body.append(cv);
+  const ox = W * (.42 + R() * .16), oy = H * (.4 + R() * .1), rays = Array.from({ length: 13 }, (_, i) => { let a = i / 13 * 6.283 + R() * .3, px = ox, py = oy; const q = [[px, py]]; for (let k = 0; k < 11; k++) { a += (R() - .5) * .7; const l = H * (.03 + k * .010); q.push([px += Math.cos(a) * l, py += Math.sin(a) * l]); } return q; });
+  return { cv, draw(v) { x.clearRect(0, 0, W, H); x.lineJoin = 'round'; for (const [w, c, o] of [[7 * DPR, '#000', 2], [2.2 * DPR, '#fff', 0]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); rays.forEach((q, i) => { const n = v * 11 * (.6 + (i % 5) * .1) / .8; x.moveTo(q[0][0] + o, q[0][1] + o); for (let k = 1; k < q.length && k <= n; k++) x.lineTo(q[k][0] + o, q[k][1] + o); }); for (let r = 2; r < 8; r += 2) if (v * 9 > r + 1) for (let i = 0; i < 13; i++) if ((i * 7 + r) % 4) { const a = rays[i][r], b = rays[(i + 1) % 13][r + (i % 2)]; x.moveTo(a[0] + o, a[1] + o); x.lineTo(b[0] + o, b[1] + o); } x.stroke(); } } };
+}
+// 終わったと見せて、世界が割れる
+async function revive(p) {
+  setFace(p.fake); await drop(p.fake); await shout(p.fake); const who = current(); $('who').textContent = who ? who + 'の運勢' : 'あなたの運勢'; $('stageHint').textContent = '上にスワイプでも進みます'; $('next').textContent = '占いを見る'; $('hop').hidden = false; $('copy').hidden = true; const bar = $('bar'); bar.style.pointerEvents = 'none'; bar.hidden = false;
+  await wait(1150); const k = crackle(); Snd.play('crack'); buzz(40); shake(5, 200); await tween(90, v => k.draw(v * .22)); await wait(620); Snd.play('crack', { rate: .85 }); buzz(60); shake(9, 260); await tween(110, v => k.draw(.22 + v * .3)); await wait(420);
+  const s = rise(.8); K.jit = 6; await tween(760, v => { k.draw(.52 + v * .48); K.jit = 6 + v * 12; }); s?.fade(.04); K.jit = 0; Snd.lid(1); await wait(280); Snd.lid(0);
+  Snd.play('open'); Snd.play('boom', { rate: .8 }); buzz(160); shake(28, 600); flash('#fff', 600, .95); burst('shard', 90, { w: innerWidth, y: innerHeight * .45, sp: 1200, pal: ['#fff', '#cfd2ff', ...gradeOf(p.fake).c.slice(0, 2), '#111'] });
+  k.cv.remove(); bar.hidden = true; bar.style.pointerEvents = ''; $('who').textContent = $('stageHint').textContent = ''; slot.style.visibility = 'hidden';
+}
+// 神引きだけの道：鳥居を抜けるたびに、青から虹まで全部の光が灯る
+async function realm() {
+  scene(6, 0, 0, 0, 0); B.x = 1; const g = { sp: .4 }, stop = every(dt => { V[0] += g.sp * dt * (RM ? .15 : 1); V[1] = RM ? 0 : clamp((g.sp - 3) / 16, 0, 1); }); tone(0); const s = rise(4.1); await wait(300);
+  for (let lv = 0; lv < 5; lv++) { tone(lv); B.h = 1.5; Snd.play('gan', { rate: .75 + lv * .13, vol: .8 }); Snd.play('don', { rate: .8 + lv * .1 }); buzz(30 + lv * 25); shake(5 + lv * 5, 300); burst('spark', 40 + lv * 25, { pal: pal(lv), sp: 900 + lv * 300 }); const a = g.sp; await tween(680 - lv * 55, v => g.sp = lerp(a, 3 + lv * 6, v), eIn); }
+  s?.fade(.1); Snd.play('sure'); flash('#fff', 500, .6); burst('foil', 90, { pal: PAL.irid, sp: 1500 }); await wait(900);
+  const a = g.sp; await tween(1000, v => { g.sp = a * (1 - v) ** 1.6; V[2] = eIO(v); }); stop(); await wait(300);
+}
+// カードが落ちてくる
+async function drop(c) { setFace(c); K.rot = K.trot = 180; B.tx = 0; tone(0); showCard({ opacity: 0, transform: 'translateY(-60vh) rotate(-14deg) scale(.8)' }, 300, 'cubic-bezier(.5,0,.8,.6)'); await wait(290); Snd.play('land'); K.beat = -.8; shake(4, 200); buzz(25); }
 // 全員参加の画面。指の数だけ反応する
 function crowd(head, foot, o) {
   const c = $('crowd'); c.hidden = false; $('who').style.visibility = 'hidden'; c.className = o.cls || ''; $('cwHead').textContent = head; $('cwFoot').textContent = foot; $('cwNum').textContent = ''; $('cwBar').hidden = !!o.nobar; const bar = $('cwBar').firstElementChild; bar.style.transform = 'scaleX(0)';
@@ -395,127 +493,36 @@ function crowd(head, foot, o) {
   c.onpointerup = c.onpointercancel = e => { if (ids.delete(e.pointerId)) o.up?.(e, ids); };
   return { c, ids, bar: v => bar.style.transform = `scaleX(${clamp(v, 0, 1)})`, end() { c.hidden = true; $('who').style.visibility = ''; c.onpointerdown = c.onpointermove = c.onpointerup = c.onpointercancel = null; c.querySelectorAll('.ring,.slit').forEach(x => x.remove()); } };
 }
-const WAYS = {
-  async beat(lv) { await beat(); K.jit = 3; await beat(1.15); K.jit = 7; await wait(260); K.jit = 0; },
-  async cut(lv, to) {
-    const b = el('div', 'band', fresh('cut' + to, SHOUTS[to])); if (to === 4) b.classList.add('rain'); b.style.setProperty('--tint', css(HOPE[to])); slam.append(b); Snd.play('swish', { rate: .8 }); Snd.play('don'); buzz(40);
-    const d = R() < .5 ? 1 : -1, r = `rotate(${-7 * d}deg)`; b.animate([{ transform: `translateX(${d * 120}%) ${r}` }, { transform: `translateX(${d * 3}%) ${r}`, offset: .2 }, { transform: `translateX(${-d * 3}%) ${r}`, offset: .8 }, { transform: `translateX(${-d * 120}%) ${r}` }], { duration: 1150, fill: 'forwards' });
-    await wait(1100); b.remove();
-  },
-  async quake() { const s = Snd.play('rise', { from: 2.6, vol: .9 }); for (let i = 0; i < 9; i++) { K.jit = i * 1.9; K.beat = i * .1; if (i % 3 === 0) buzz(40); await wait(110); } K.jit = 0; s?.fade(.05); await still(330); },
-  async dark() { Snd.play('stop'); buzz(100); const v = $('veil'); v.style.background = '#000'; const a = v.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 9e3, fill: 'forwards' }); Snd.lid(1); await wait(620); const w = whisper(pick(['……', 'まだ、終わっていない', '静かに']), 900); await wait(860); w.remove(); a.cancel(); Snd.lid(0); },
-  async twin() {
-    const g = [1, -1].map(d => { const c = el('canvas', 'ghost'); c.width = 300; c.height = 420; c.getContext('2d').drawImage($('backCv'), 0, 0, 300, 420); slot.append(c); c.animate([{ transform: 'none', opacity: .9 }, { transform: `translateX(${d * 24}%) rotate(${d * 8}deg)`, opacity: .9, offset: .35 }, { transform: `translateX(${d * 20}%) rotate(${d * 6}deg)`, opacity: .9, offset: .75 }, { transform: 'none', opacity: .9 }], { duration: 1200, easing: 'ease-in-out', fill: 'forwards' }); return c; });
-    card.style.opacity = 0; Snd.play('swish'); $('stageHint').textContent = '……二枚ある？'; await wait(1180); g.forEach(x => x.remove()); card.style.opacity = 1; $('stageHint').textContent = ''; Snd.play('land'); K.beat = 1; buzz(40);
-  },
-  async tap(lv) {
-    let n = 0, t0 = 0, s, stop = false, sent = 0; setTint(HOPE[lv]); const my = run;
-    const c = crowd('全員で、画面を連打', '何本の指でもいい', { down(e) { if (stop) return; if (!t0) { t0 = performance.now(); s = Snd.play('rise', { vol: .8 }); } n++; $('cwNum').textContent = n; $('cwNum').animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], 120); if (performance.now() - sent > 45) { sent = performance.now(); Snd.play('don', { rate: .85 + Math.min(n, 60) * .011, vol: .7 }); buzz(12); } K.beat = .5; B.h = Math.min(1.8, .4 + n * .03); K.jit = Math.min(9, n * .16); burst('spark', 7, { x: e.clientX, y: e.clientY, sp: 480, pal: pal(lv) }); } });
-    const a0 = performance.now(); while (!my.skip) { const now = performance.now(); if (t0) { c.bar((now - t0) / 3000); if (now - t0 > 3000) break; } else if (now - a0 > 3500) break; await wait(50); }
-    stop = true; s?.fade(.04); K.jit = 0; if (n) { const best = n > S.tapBest; if (best) { S.tapBest = n; save(); } $('cwHead').textContent = best && n > 9 ? '連打の新記録' : ''; $('cwFoot').textContent = best ? `${n}回` : `最高は${S.tapBest}回`; } Snd.lid(1); await wait(n ? 620 : 100); Snd.lid(0); c.end();
-  },
-  async hold(lv) {
-    let v = 0, s, my = run, seen = 0; setTint(HOPE[lv]); const c = crowd('みんなで押して、ためる', '押している間、たまる', { down() { if (!seen) { seen = 1; s = Snd.play('rise', { from: .6, vol: .9, rate: 1.1 }); } }, up() {} });
-    const a = slot.animate([{ transform: 'none' }, { transform: 'scale(.72)' }], { duration: 1000, fill: 'both' }); a.pause(); const a0 = performance.now(); let p = a0, full = 0;
-    while (!my.skip) { const now = performance.now(), dt = (now - p) / 1000; p = now; v = clamp(v + (c.ids.size ? dt / 1.9 : seen ? -dt * .25 : 0), 0, 1); c.bar(v); a.currentTime = v * 999; K.jit = v * 9; B.te = .3 + v * .7; if (v >= 1 && !full) { full = now; $('cwHead').textContent = 'はなせ'; $('cwFoot').textContent = ''; s?.fade(.05); Snd.play('stop'); buzz(80); } if (full && (!c.ids.size || now - full > 1300)) break; if (now - a0 > (seen ? 6500 : 3500)) break; await wait(30); }
-    s?.fade(.04); K.jit = 0; c.end(); a.cancel(); slot.animate([{ transform: 'scale(.72)' }, { transform: 'scale(1.16)', offset: .5 }, { transform: 'none' }], { duration: 300 }); Snd.play('open'); await wait(120);
-  },
-};
 // 神引きの直前だけ：全員の指で光をこじあける
 async function hands() {
-  const my = run, s = Snd.play('rise', { vol: .8 }), slit = el('i', 'slit'), rings = new Map(); const c = crowd('全員、画面に指を置いて', 'この一枚だけ、ちがう', { nobar: true, cls: 'hands',
+  const my = run, s = Snd.play('rise', { vol: .8 }), slit = el('i', 'slit'), rings = new Map(); const c = crowd('全員、画面に指を', '', { nobar: true, cls: 'hands',
     down(e) { const r = el('i', 'ring'); r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; $('crowd').append(r); rings.set(e.pointerId, r); r.animate([{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); Snd.play('up1', { rate: .8 + rings.size * .12, vol: .8 }); buzz(40); },
     move(e) { const r = rings.get(e.pointerId); if (r) { r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; } }, up(e) { rings.get(e.pointerId)?.remove(); rings.delete(e.pointerId); } });
   $('crowd').prepend(slit); const a0 = performance.now(); let v = 0, p = a0;
-  while (!my.skip) { const now = performance.now(), dt = (now - p) / 1000; p = now; v = Math.min(1, v + dt * (rings.size ? .5 + rings.size * .08 : .2)); slit.style.transform = `scale(${1 + v * v * 14},${.15 + v * .85})`; if (v >= 1) break; await wait(30); }
+  while (!my.skip) { const now = performance.now(), dt = (now - p) / 1000; p = now; v = Math.min(1, v + dt * (rings.size ? .62 + rings.size * .1 : .38)); slit.style.transform = `scale(${1 + v * v * 14},${.15 + v * .85})`; if (v >= 1) break; await wait(30); }
   s?.fade(.05); c.end(); await wait(420);
 }
 
-/* ---------- 端から少しずつめくる ---------- */
-const P = { on: false, p: 0, tp: 0, a: 0, ta: 0 }, film = $('film'), fmc = film.getContext('2d'), orc = $('oracle');
-function oracle(word, lv) { // 箔の下にある、運勢の文字だけの面
-  const w = orc.width = 600, h = orc.height = 840, x = orc.getContext('2d'), col = css(HOPE[lv]); x.fillStyle = '#07040f'; x.fillRect(0, 0, w, h);
-  const g = x.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 560); if (lv === 4) IRID.forEach((c, i) => g.addColorStop(i / 4, c)); else g.addColorStop(0, col); g.addColorStop(1, '#07040f'); x.globalAlpha = word ? .5 : .9; x.fillStyle = g; x.fillRect(0, 0, w, h); x.globalAlpha = 1;
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '430px "WDXL Lubrifont JP N",sans-serif'; x.fillStyle = '#fff'; x.strokeStyle = '#07040f'; x.lineWidth = 26; x.lineJoin = 'round';
-  [...word].reverse().forEach((ch, i) => { x.shadowColor = 'transparent'; x.strokeText(ch, w / 2, h * (i ? .27 : .75)); x.shadowColor = col; x.shadowBlur = 40; x.fillText(ch, w / 2, h * (i ? .27 : .75)); });
-}
-function drawFilm(dt) {
-  if (!P.on) return;
-  if (P.auto && !P.wait) P.tp += dt * (P.p < P.gate ? .62 : .5);
-  if (P.idle) P.tp = .05 + .035 * (1 + Math.sin(T * 3.4));
-  P.p = lerp(P.p, P.tp, 1 - Math.exp(-dt * 16)); P.a = lerp(P.a, P.ta, 1 - Math.exp(-dt * 9));
-  const w = CW, h = CW * 1.4, pw = CW * 1.3, ph = h * 1.3, k = Math.min(DPR, 1.5), x = fmc; if (film.width !== (pw * k | 0)) { film.width = pw * k; film.height = ph * k; }
-  const base = () => x.setTransform(k, 0, 0, k, w * .15 * k, h * .15 * k), box = () => { x.beginPath(); const r = w * .05; x.roundRect ? x.roundRect(0, 0, w, h, r) : x.rect(0, 0, w, h); };
-  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, film.width, film.height); base();
-  const fy = h * (1.02 - P.p * 1.1), a = P.a, L = Math.min(P.p * h * .95, h * .2), col = HOPE[P.lv].map(v => v * 255 | 0);
-  // 折り目より下：影と、もれる光
-  x.save(); box(); x.clip(); x.translate(w / 2, fy); x.rotate(a); let g = x.createLinearGradient(0, 0, 0, h * .10); g.addColorStop(0, '#000c'); g.addColorStop(1, '#0000'); x.fillStyle = g; x.fillRect(-w, 0, w * 2, h * .10); x.restore();
-  // まだ貼りついている箔
-  x.save(); x.translate(w / 2, fy); x.rotate(a); x.beginPath(); x.rect(-w * 2, -h * 3, w * 4, h * 3); x.clip(); x.rotate(-a); x.translate(-w / 2, -fy); box(); x.clip(); x.drawImage($('backCv'), 0, 0, w, h);
-  x.translate(w / 2, fy); x.rotate(a); g = x.createLinearGradient(0, -L - h * .06, 0, -L); g.addColorStop(0, '#0000'); g.addColorStop(1, '#000b'); x.fillStyle = g; x.fillRect(-w, -L - h * .06, w * 2, h * .06 + 1); x.restore();
-  // めくれた裏側
-  x.save(); x.translate(w / 2, fy); x.rotate(a); x.scale(1, -1); x.rotate(-a); x.translate(-w / 2, -fy); box(); x.clip(); base(); x.translate(w / 2, fy); x.rotate(a);
-  g = x.createLinearGradient(0, 0, 0, -L); const s = T * .3 + P.p * 3; [['#fff', 0], ['#cfcbe6', .1], [IRID[(s | 0) % 4], .3], ['#e9e6ff', .46], [IRID[(s + 1 | 0) % 4], .66], ['#3c3560', .9], ['#efeaff', 1]].forEach(([c, o]) => g.addColorStop(o, c));
-  x.fillStyle = '#aaa4c6'; x.fillRect(-w, -L, w * 2, L); x.globalAlpha = .55; x.fillStyle = g; x.fillRect(-w, -L, w * 2, L); x.restore();
-  // 折り目の光
-  x.save(); x.globalCompositeOperation = 'lighter'; box(); x.clip(); x.translate(w / 2, fy); x.rotate(a); g = x.createLinearGradient(0, -h * .015, 0, h * .05); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(.25, `rgba(${col},${.5 + P.p * .5})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(-w, -h * .015, w * 2, h * .065); x.restore();
-  if (P.p > P.gate - .02 && !P.wait && !P.open) reach();
-  if (P.open && P.p > .8 && P.done) { const d = P.done; P.done = null; d(); }
-}
-async function reach() { // 下の字が出たところで止まる。ここから上の字まで、音は鼓動だけ
-  P.wait = true; const my = run, ms = [420, 700, 1100, 1300, 1400][P.lv]; Snd.lid(1); $('bg').style.opacity = .15; K.beat = .6; buzz(50); $('stageHint').textContent = P.word ? '上の字は……' : '……文字が、ない';
-  P.heart = setInterval(() => { if (!P.on) return clearInterval(P.heart); Snd.play('heart', { vol: 2.2 }); K.beat = .7; buzz(20); }, 720); Snd.play('heart', { vol: 2.2 });
-  await wait(ms * (P.swap ? .7 : 1)); if (P.swap) { P.swap = ''; oracle(P.word, P.lv); Snd.lid(0); Snd.play('crack'); K.beat = 1.5; shake(9); buzz([30, 30, 70]); const r = slot.getBoundingClientRect(); burst('shard', 14, { y: r.bottom - r.height * .25, w: r.width * .5, sp: 500, pal: [css(HOPE[P.lv]), '#fff'] }); $('stageHint').textContent = '字が、変わった'; await wait(750); Snd.lid(1); if (P.on) $('stageHint').textContent = '上の字は……'; await wait(420); }
-  if (!P.word) { $('stageHint').textContent = '虚無か、神引き'; await wait(900); }
-  P.open = true; P.wait = false;
-}
-async function peel(p, lv) {
-  oracle(p.swap || p.word, lv); Object.assign(P, { on: true, p: 0, tp: 0, a: .16, ta: .16, idle: true, auto: false, wait: false, open: false, gate: .56, lv, word: p.word, swap: p.swap, y0: null, born: performance.now() });
-  $('peel').hidden = false; $('play').classList.add('peeling'); K.phase = 'peel'; $('stageHint').textContent = '下から上へ、ゆっくりめくる'; card.focus({ preventScroll: true });
-  await new Promise(r => P.done = r);
-  clearInterval(P.heart); Snd.lid(0); $('bg').style.opacity = 1; $('stageHint').textContent = ''; K.phase = ''; $('play').classList.remove('peeling'); Snd.play('rip', { from: .2, dur: .3 }); Snd.play('swish'); buzz(40);
-  P.tp = 1.35; P.auto = false; await wait(p.t >= 2 || p.fake ? 420 : 200); P.on = false;
-}
-$('play').addEventListener('pointerdown', e => { if (K.phase !== 'peel' || performance.now() - P.born < 450) return; P.y0 = e.clientY; P.x0 = e.clientX; P.p0 = P.idle ? .05 : P.tp; P.far = 0; P.id = e.pointerId; P.auto = false; try { $('play').setPointerCapture(e.pointerId); } catch {} });
-$('play').addEventListener('pointermove', e => {
-  if (K.phase !== 'peel' || P.y0 == null || e.pointerId !== P.id) return; const d = P.y0 - e.clientY; P.far = Math.max(P.far, Math.abs(d)); if (P.far < 6) return; P.idle = false;
-  let v = P.p0 + d / (CW * 1.4) * (P.open && P.p0 >= P.gate - .1 ? .8 : 1.05); if (!P.open) v = Math.min(v, P.gate + (v > P.gate ? (v - P.gate) * .06 : 0)); v = clamp(v, .03, 1.1); if (!P.open && v > P.gate - .01) { P.y0 = e.clientY; P.p0 = P.gate; v = P.gate; }
-  if (Math.abs(v - P.tp) > .012 && T - lastRip > .08) { lastRip = T; Snd.play('rip', { from: R(), dur: .13, vol: P.wait ? .3 : .55, rate: .8 + v * .5 }); buzz(6); }
-  P.tp = v; P.ta = clamp((e.clientX - P.x0) / CW * .5 + .1, -.3, .3);
-});
-for (const n of ['pointerup', 'pointercancel']) $('play').addEventListener(n, e => { if (P.y0 == null || e.pointerId !== P.id) return; P.y0 = null; if (K.phase === 'peel' && P.far < 8 && n === 'pointerup') { P.idle = false; P.auto = true; } });
-card.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && K.phase === 'peel') { e.preventDefault(); P.idle = false; P.auto = true; } });
-
-/* ---------- 引いてからめくるまで ---------- */
+/* ---------- 引いてから結果まで ---------- */
 async function ritual(p) {
-  let my = newRun(); const play = $('play'), { c, t } = p;
-  play.hidden = false; play.className = 'lock'; play.scrollTop = 0; $('stageHint').textContent = ''; $('bar').hidden = true; $('chain')?.remove();
+  const my = newRun(), play = $('play'), { c, t } = p;
+  play.hidden = false; play.className = 'lock'; play.scrollTop = 0; $('who').textContent = $('stageHint').textContent = ''; $('bar').hidden = true; $('chain')?.remove();
   if (card.parentNode !== slot) slot.append(card);
-  layout(); setFace(p.fake || c); K.on = true; K.phase = ''; K.rot = K.trot = 0; K.jit = 0; K.hold = false;
-  let lv = p.tearTo; glow(lv); $('skip').hidden = !p.steps.length;
-  Snd.play('swish'); showCard({ opacity: 0, transform: `translateY(75vh) scale(.5) rotate(${pick([-9, 9, 24])}deg)` }, 560); await wait(p.steps.length ? 640 : 430);
-  for (const s of p.steps) {
-    await WAYS[s.way](lv, s.to); if (s.to > lv) await promote(lv = s.to); else { $('stageHint').textContent = '気のせいでした'; Snd.play('tap'); await wait(700); $('stageHint').textContent = ''; }
-  }
-  $('skip').hidden = true; Snd.lid(0); $('bg').style.opacity = 1; glow(lv); my = newRun(); cleanup();
-  await peel(p, lv); $('who').textContent = ''; $('who').className = '';
-  if (p.twist === 'blank') { // 虚無も神引きも、ここまでは同じ
-    slot.style.visibility = 'hidden'; $('peel').hidden = true; const v = $('veil'); v.style.background = '#000'; p.dark = v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'forwards' }); B.tx = 0; ps = []; $('skip').hidden = false; await wait(550); const d = el('i', 'dot'); slam.append(d); for (let i = 0; i < 3; i++) { Snd.play('heart', { vol: 1.6, rate: 1 - i * .1 }); buzz(30); d.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: `scale(${1 + i * .7})`, opacity: 1, offset: .2 }, { transform: 'scale(.4)', opacity: .25 }], { duration: 640, fill: 'forwards' }); await wait(680); } d.remove(); await wait(420);
-  } else if (p.fake) {
-    K.rot = K.trot = 180; $('peel').hidden = true; Snd.play('land'); Snd.play({ dai: 'chu', chu: 'chu', kyo: 'kyo' }[p.fake.g] || 'n', { vol: .8 }); burst('spark', 16); clearAir(); await shout(p.fake); await wait(p.twist === 'ladder' ? 250 : 650);
-    K.jit = 2; Snd.play('heart'); B.h = 1; await wait(450); K.jit = 6; Snd.play('heart', { rate: 1.1 }); B.h = 1.4; buzz(60); $('stageHint').textContent = '……ん？'; await wait(420); K.jit = 13; await wait(260); K.jit = 0; $('stageHint').textContent = '';
-    flash('#fff', 350, .7); shake(16); Snd.play('crack'); Snd.play('open'); const r = slot.getBoundingClientRect(); burst('shard', 40, { y: r.top + r.height / 2, w: r.width * .8, sp: 800, pal: [...gradeOf(p.fake).c.slice(0, 3), '#fff'] }); slot.style.visibility = 'hidden'; $('skip').hidden = false; await wait(200);
-    // 駆け上がる：同じ間合いで、音だけ高くなっていく
-    if (p.ladder.length) { const v = $('veil'); v.style.background = '#000'; const dim = v.animate([{ opacity: .8 }, { opacity: .8 }], { duration: 9e3, fill: 'forwards' });
-      for (let i = 0; i < p.ladder.length; i++) { const g = GRADES[p.ladder[i]], b = slamBox((p.ladder[i]) + ' shout', g.name); [...b.children].forEach(s => hit(s, { from: 2.6, ms: 150 })); Snd.play('up' + Math.min(i + 1, 3), { rate: 1 + i * .1 }); Snd.play('don', { rate: .9 + i * .12 }); shake(10 + i * 7); buzz(60 + i * 30); burst('spark', 30 + i * 20, { pal: p.ladder[i] === 'baku' ? PAL.irid : p.ladder[i] === 'dai' ? PAL.gold : PAL.silver, sp: 900 + i * 200 }); await wait(520 - i * 30); if (i === p.ladder.length - 1) { b.animate([{ transform: 'none' }, { transform: 'scale(1.12)' }], { duration: 700, fill: 'forwards' }); await still(620); Snd.play('crack'); } fadeOut(b, 150); await wait(120); }
-      dim.cancel(); }
-  } else if (t >= 2) { slot.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 220, easing: 'ease-in' }); await wait(200); slot.style.visibility = 'hidden'; $('peel').hidden = true; }
-  else { $('peel').animate([{ transform: 'translateZ(1px) scale(1.12)' }, { transform: 'translateZ(1px)' }], { duration: 200, easing: EASE }); Snd.play('land'); buzz(40); await wait(t ? 200 : 420); K.rot = K.trot = 180; $('peel').hidden = true; }
-  if (c.g === 'kami' && !my.skip) { if (!p.dark) { const v = $('veil'); v.style.background = '#000'; p.dark = v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'forwards' }); } await hands(); }
-  p.dark && setTimeout(() => p.dark.cancel(), 60); // 登場シーン側の幕に引きつぐ
-  await reveal(c, my, !!p.dark, !t && !p.fake);
-  if (t >= 3) { $('skip').hidden = false; await crown(c); $('skip').hidden = true; }
-  if (p.tease) { K.jit = 3; Snd.play('heart'); $('stageHint').textContent = '……ん？'; await wait(520); K.jit = 8; Snd.play('heart', { rate: 1.1 }); await wait(520); K.jit = 0; $('stageHint').textContent = '気のせいでした'; await wait(500); }
+  layout(); setFace(p.fake || c); K.on = true; K.rot = K.trot = 0; K.jit = 0; K.hold = false; $('skip').hidden = false; tone(p.tearTo); B.te = .5;
+  Snd.play('swish'); showCard({ opacity: 0, transform: `translateY(75vh) scale(.5) rotate(${pick([-9, 9, 24])}deg)` }, 440); await wait(480);
+  const first = p.fake ? { hope: 0, path: [], tearTo: 0 } : p; let read = false;
+  if (c.g !== 'kami' || p.fake) { await STORY[p.story](first, !p.fake && t > 0, p.fake || c); read = p.story === 'falls'; }
+  else await away();
+  if (p.fake) { await revive(p); read = false; if (c.g !== 'kami') { // 割れた先は、一気に駆け抜ける
+    if (p.path.length) { scene(6, 0, 1, 0, 0); B.x = 1; const g = { sp: 14 }, stop = every(dt => V[0] += g.sp * dt * (RM ? .1 : 1)); if (RM) V[1] = 0; for (const lv of p.path) { step(lv); await wait(520); g.sp += 6; } const s = rise(.6); await wait(560); s?.fade(.03); stop(); } dark(60); await wait(360); $('veil').getAnimations().forEach(a => a.cancel()); } }
+  if (c.g === 'kami') { if (!my.skip) await realm(); if (!my.skip) { Snd.lid(0); p.dark = dark(250); await hands(); } }
+  slot.style.visibility = 'hidden'; if (t > 1) { B.tx = 0; B.x = 0; V.fill(0); } // 筋書きの絵を引っこめて、登場シーンへ
+  if (p.dark) setTimeout(() => p.dark.cancel(), 60); // 登場シーン側の幕に引きつぐ
+  if (t < 2) { await drop(c); if (t) B.te = .5; }
+  await reveal(c, my, !!p.dark, read && !t);
+  if (t >= 3) { $('skip').hidden = false; await crown(c); }
+  $('skip').hidden = true;
+  if (p.heal) { await wait(500); const k = crackle(); Snd.play('crack'); buzz(40); await tween(90, v => k.draw(v * .3)); await wait(750); Snd.play('swish', { rate: 1.3 }); await tween(420, v => k.draw(.3 * (1 - v))); k.cv.remove(); } // ひびが入って、直る
   settle(p);
 }
 // 大当たりの余韻：出にくさと称号をもう一発
@@ -540,7 +547,7 @@ async function reveal(c, my, short, read) {
   const g = gradeOf(c), t = g.tier;
   if (t >= 2) {
     $('skip').hidden = false; await CINE[c.g](short); $('skip').hidden = true; cleanup(); if (run?.skip) { const [m, x] = AFTER[c.g]; fxMode(m, x); B.x = x; ps = ps.slice(0, 60); run = null; newRun(); }
-    setFace(c); K.rot = K.trot = 180; $('play').classList.toggle('ur', c.g === 'kami'); $('p1').classList.toggle('ur-page', c.g === 'kami'); $('peel').hidden = true;
+    setFace(c); K.rot = K.trot = 180; $('play').classList.toggle('ur', c.g === 'kami'); $('p1').classList.toggle('ur-page', c.g === 'kami');
     if (c.g === 'mu') { showCard({ opacity: 0, transform: 'scale(.96)' }, 1500, 'ease-out'); await wait(900); }
     else { showCard({ opacity: 0, transform: 'scale(3.2) rotate(6deg)' }, 340, 'cubic-bezier(.6,0,.9,.6)'); await wait(330); K.beat = -1.2; shake(16); B.h = 1.5; Snd.play('land'); burst('spark', 50, { pal: PAL[{ dai: 'gold', daikyo: 'red', baku: 'irid', kami: 'pearl' }[c.g]], sp: 1100 }); buzz(60); clearAir(.9); await wait(250); }
   } else {
@@ -615,7 +622,7 @@ $('next').onclick = () => {
   if (!last?.replay && performance.now() - movedAt < 350) return; // 連打で話題を飛ばさない
   const back = last?.replay; goHome(); if (back) sheet('album'); };
 function goHome() {
-  run = null; K.on = false; K.phase = ''; P.on = false; clearInterval(P.heart); $('peel').hidden = true; $('chain')?.remove(); $('play').hidden = true; $('bar').hidden = true; $('play').className = 'lock'; $('p1').classList.remove('ur-page'); $('bg').style.opacity = 1; cleanup();
+  run = null; K.on = false;  hooks.clear(); $('falls')?.remove(); $('cracks')?.remove(); $('chain')?.remove(); $('play').hidden = true; $('bar').hidden = true; $('play').className = 'lock'; $('p1').classList.remove('ur-page'); $('bg').style.opacity = 1; cleanup();
   $('home').hidden = false; B.tx = 0; B.tca = 0; B.te = .35; B.tcy = .05; Snd.play('pick'); refresh(); layout(); packs.scrollLeft = sel * PW;
 }
 
@@ -663,7 +670,7 @@ function listAlbum() {
     else { const u = el('div', 'un', TIERS[g.tier]); u.append(el('small', '', 'No.' + String(c.no).padStart(2, '0'))); b.append(u, el('span', '', '？')); b.disabled = true; if (g.tier >= 3) u.style.boxShadow = `inset 0 0 0 1.5px ${g.tier > 3 ? '#ffd98a' : '#ff62c0'}`; }
     return b; }));
 }
-function view(c) { $('peel').hidden = true; $('vslot').append(card); layout(); setFace(c); K.on = true; K.phase = ''; K.rot = 150; K.trot = 180; K.jit = 0; $('vnote').textContent = `${TIERS[gradeOf(c).tier]}　排出率${gradeOf(c).rate}％　これまでに${S.owned[c.id]}枚${[...new Set(S.log.filter(l => l.id === c.id && l.who).map(l => l.who))].slice(-4).map((n, i) => (i ? '、' : '　引いた人 ') + n).join('')}`; $('replay').hidden = gradeOf(c).tier < 2; $('replay').onclick = () => replay(c); $('viewer').showModal(); Snd.play('swish'); setFace(c); }
+function view(c) { $('vslot').append(card); layout(); setFace(c); K.on = true;  K.rot = 150; K.trot = 180; K.jit = 0; $('vnote').textContent = `${TIERS[gradeOf(c).tier]}　排出率${gradeOf(c).rate}％　これまでに${S.owned[c.id]}枚${[...new Set(S.log.filter(l => l.id === c.id && l.who).map(l => l.who))].slice(-4).map((n, i) => (i ? '、' : '　引いた人 ') + n).join('')}`; $('replay').hidden = gradeOf(c).tier < 2; $('replay').onclick = () => replay(c); $('viewer').showModal(); Snd.play('swish'); setFace(c); }
 $('viewer').addEventListener('close', () => { K.on = $('home').hidden; });
 async function replay(c) {
   $('viewer').close(); $('album').close(); $('home').hidden = true; const my = newRun(); const play = $('play'); play.hidden = false; play.className = 'lock'; play.scrollTop = 0; $('who').textContent = $('stageHint').textContent = ''; $('bar').hidden = true; slot.append(card); K.on = true; slot.style.visibility = 'hidden'; layout();
@@ -693,7 +700,7 @@ function listRates() {
   p(`${PITY - 1}枚続けてSSR以上（爆吉、虚無、神引き）が出なければ、${PITY}枚目はかならずSSR以上です。`);
   box.append(el('h3', '', '光の色と期待度')); HOPE_N.forEach((n, i) => row(n, [ODDS[i], ODDS[i] + '%'], i === 4 ? `linear-gradient(90deg,${IRID})` : css(HOPE[i]), 'light'));
   p('最後にその色が残ったとき、SSR以上が出る割合です。基本の排出率から計算しています。赤や金でも外れることがあり、青から大当たりが出ることもあります。');
-  p('結果はパックを開けはじめた時点で決まっています。連打や長押し、めくり方、パックの柄で結果は変わりません。思いきりやってください。');
+  p('結果はパックを開けはじめた時点で決まっています。演出や、画面にさわること、パックの柄で結果は変わりません。');
   p('同じ運勢の中では、今日まだ出ていないカードから先に出ます。「連鎖」は、中吉・大吉・大凶・SSR以上が続いた枚数です。');
 }
 
@@ -713,8 +720,9 @@ function tick(now) {
   if (!dlg || frame % 3 === 0) drawBG(dlg ? dt * 3 : dt);
   if (queue.length && dlg) { const [cv, c] = queue.shift(); if (cardG && !K.on) { cardG.render(cardLook(c), 220, 308, 4, [.25, -.15]); cv.getContext('2d').drawImage(cardG.canvas, 0, 0); } else queue.unshift([cv, c]); }
   if (!$('home').hidden && !dlg && live && frame % 2 === 0 && packCv[sel]) { const [a, b] = nap(T); paintPack(packCv[sel], sel, [a + B.px * B.pz, b]); }
+  hooks.forEach(f => f(dt));
   if (Z) drawTear(dt);
-  drawCard(dt); drawFilm(dt); drawFX(dt);
+  drawCard(dt); drawFX(dt);
   // 確定が近いほど、ホームとパックが熱くなる
   if (!$('home').hidden && !dlg) { const h = clamp((S.pity - PITY + 5) / 4, 0, 1); B.te = .35 + h * .65; const c = packCv[sel]; if (c) { const j = RM ? 0 : h * h * 3.2 * Math.max(0, Math.sin(T * 2.2)); c.style.transform = j ? `translate(${(R() - .5) * j * 2}px,${(R() - .5) * j * 2}px)` : ''; } $('choose').classList.toggle('rain', h >= 1); if (h >= 1 && T - hot > 1.5) { hot = T; B.h = 1; Snd.play('heart', { vol: .6 }); } }
 }
@@ -722,5 +730,5 @@ let hot = 0;
 function backFace() { const c = $('backCv'); c.width = 600; c.height = 840; const x = c.getContext('2d'); if (cardG) { cardG.render(BACK_LOOK, 600, 840, 4, [.1, .1]); x.drawImage(cardG.canvas, 0, 0); } else { x.fillStyle = '#111'; x.fillRect(0, 0, 600, 840); } x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '64px "WDXL Lubrifont JP N",sans-serif'; x.fillText('神引き', 300, 770); }
 refresh(); layout(); backFace(); requestAnimationFrame(tick);
 document.fonts?.load('40px "WDXL Lubrifont JP N"', '神引きおみくじ一枚入り').then(() => { buildPacks(); backFace(); });
-if (window.__rig) window.__setFace = setFace, window.__app = { K, B, P, rates, ODDS, settle, get S() { return S; }, get Z() { return Z; }, ritual, draw }; // 動作確認用
+if (window.__rig) window.__setFace = setFace, window.__app = { pull: () => [pull.story, '色' + pull.hope, pull.fake ? '復活' : '', pull.heal ? 'ひび' : ''].join(' '), K, B, V, rates, ODDS, settle, get S() { return S; }, get Z() { return Z; }, ritual, draw }; // 動作確認用
 }
