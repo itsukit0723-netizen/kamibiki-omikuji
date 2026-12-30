@@ -185,3 +185,44 @@ input{font:16px var(--body);color:#fff;background:#1d1b2a;border:1.5px solid #ff
 .g-kami .no{color:#4a2500;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px #fff)}.g-kami .no b{font-size:2em}.g-kami .no span{font-size:1.3em}
 .g-kami .txt h2{color:#5e2f00}
 #topicText{white-space:pre-line}#topicText.br{text-wrap:wrap}
+
+/* 焦らし */
+#heckle{margin:0 18px;font-size:15px;line-height:1.4;min-height:21px;word-break:keep-all;overflow-wrap:anywhere}
+#pity{display:grid;gap:5px;justify-items:center}
+#pity .cells{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;width:min(100%,300px)}
+#pity .cells i{height:7px;border-radius:2px;background:#ffffff26}
+#pity .cells i.on{background:var(--heat,#fff)}
+#pity.hot{color:#fff}
+#peel{position:absolute;inset:0;transform:translateZ(1px)}
+#oracle{position:absolute;inset:0;width:100%;height:100%;border-radius:5%/3.6%}
+#film{position:absolute;left:-15%;top:-15%;width:130%;height:130%}
+#play.lock.peeling{cursor:grab}
+#who.lit{color:var(--tint);text-shadow:0 0 14px var(--tint)}
+#play.lock #p1 .hint{font-size:25px;min-height:34px}
+.band{position:absolute;left:-10%;right:-10%;height:24vh;align-self:center;display:grid;place-items:center;background:var(--tint);color:#000;font:min(13vw,64px)/1 var(--disp);white-space:nowrap;border-block:6px solid #fff;transform:rotate(-7deg)}
+.band.rain,.pct.rain b{background-image:linear-gradient(90deg,#29ff94,#5b9bff 30%,#c9a6ff 55%,#ff6cc4 78%,#ffe07a)}
+.pct{display:grid;justify-items:center;gap:6px;color:var(--tint);text-shadow:0 0 5px #000,0 0 34px var(--tint);font:min(9vw,40px)/1.1 var(--disp)}
+.pct b{font-weight:400;font-size:min(38vw,190px);line-height:.95}
+.pct.word b{font-size:min(31vw,150px)}
+.pct.rain{color:#fff;text-shadow:0 0 5px #000}.pct.rain b{-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 22px #ffffff90)}
+.ghost{position:absolute;inset:0;width:100%;height:100%;border-radius:5%/3.6%}
+#slot{position:relative}
+#crowd{position:fixed;inset:0;z-index:24;touch-action:none;display:grid;grid-template-rows:1fr auto auto 1fr;justify-items:center;text-align:center;font:min(9.4vw,42px)/1.2 var(--disp);text-shadow:0 0 6px #000,0 0 18px #000;padding:9vh 18px;cursor:pointer}
+#cwHead{align-self:start}#cwFoot{align-self:end;font-size:24px}
+#cwNum{font:min(44vw,210px)/1 var(--disp);min-height:1em;color:var(--tint)}
+#cwBar{width:min(78vw,340px);height:16px;border:2px solid #fff;border-radius:3px;background:#0008}
+#cwBar i{display:block;height:100%;width:100%;background:var(--tint);transform-origin:0 50%;transform:scaleX(0)}
+.ring{position:absolute;width:150px;height:150px;margin:-75px;border-radius:50%;border:4px solid #ffe0a0;box-shadow:0 0 34px #ffc55c,inset 0 0 34px #ffc55c;pointer-events:none}
+.slit{position:fixed;inset:0;margin:auto;width:3px;border-radius:50%;background:#fff;box-shadow:0 0 26px 7px #ffc55c;pointer-events:none}
+.crown{display:grid;justify-items:center;gap:10px;color:#fff;font:min(9.5vw,42px)/1.15 var(--disp);text-shadow:0 0 5px #000,0 0 20px #000;padding:0 14px}
+.crown b{font:400 min(42vw,210px)/.95 var(--disp);color:var(--tint)}
+.crown span{opacity:0}.crown .t{background:#fff;color:#000;text-shadow:none;padding:10px 18px 7px;border-radius:4px}
+.crown.kami{color:#3a2000;text-shadow:0 0 6px #fff,0 0 20px #fff}.crown.kami b{color:#b56a00}.crown.kami .t{background:#3a2000;color:#fff}
+.main.rain{background-image:linear-gradient(90deg,#29ff94,#8ab6ff 30%,#d3b8ff 55%,#ff8fd2 78%,#ffe07a)}
+#chain{position:absolute;right:-10px;bottom:-16px;z-index:3;background:#fff;color:#000;font:30px/1 var(--disp);padding:8px 12px 5px;border-radius:4px;transform:rotate(-8deg);pointer-events:none}
+.row.light{grid-template-columns:34px 1fr auto}
+#rateBody h3{font:400 25px/1.2 var(--disp);margin:22px 0 4px}
+@media(max-height:620px){#heckle{font-size:14px}}
+#crowd{background:#000a}#crowd.hands{background:none}
+#cwHead{grid-row:1;position:relative}#cwNum{grid-row:2}#cwBar{grid-row:3}#cwFoot{grid-row:4;position:relative}
+.dot{width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 0 40px 12px #cfd4ff;opacity:0}

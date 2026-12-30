@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>神引きおみくじ</title>
-<meta name="claude:search" content="Japanese omikuji (fortune) party game for phones. Tear open a holographic foil card pack, flip the card, and get one of ten fortunes from 凶 to the 1% 神引き, with short comic readings and a conversation topic. Black screen with iridescent contour lines; 88 collectible cards, drop rates, a card album and a daily best pull. おみくじ, ガチャ, トレカ開封, 占い, 話題カード.">
+<meta name="claude:search" content="Japanese omikuji (fortune) party game for phones. Tear open a holographic foil card pack, flip the card, and get one of ten fortunes from 凶 to the rare 神引き, with short comic readings and a conversation topic. Black screen with iridescent contour lines; 88 collectible cards, drop rates, a card album and a daily best pull. おみくじ, ガチャ, トレカ開封, 占い, 話題カード.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,6 +20,7 @@
     <button id="sound" class="plain" aria-pressed="true">音あり</button>
   </header>
   <button id="best" class="plain"></button>
+  <p id="heckle"></p>
   <div id="packs" tabindex="0" aria-label="パックをえらぶ。左右にスワイプ"></div>
   <div class="foot">
     <button id="turn" class="plain"></button>
@@ -46,6 +47,7 @@
       <div id="card" tabindex="0" role="button" aria-label="カードをめくる">
         <div class="inner">
           <canvas class="back" id="backCv"></canvas>
+          <div id="peel" hidden><canvas id="oracle"></canvas><canvas id="film"></canvas></div>
           <div class="face" id="face">
             <canvas id="cardCv"></canvas>
             <div class="no"><b id="cTier"></b><span id="cNo"></span></div>
@@ -78,6 +80,7 @@
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="slam" aria-live="polite"></div>
 <div id="veil" aria-hidden="true"></div>
+<div id="crowd" hidden><p id="cwHead"></p><div id="cwNum"></div><div id="cwBar"><i></i></div><p id="cwFoot"></p></div>
 <button id="skip" class="plain" hidden>とばす</button>
 
 <dialog id="players"><form method="dialog"><button class="x" aria-label="閉じる">閉じる</button></form>

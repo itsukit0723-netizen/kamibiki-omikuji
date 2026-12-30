@@ -3,18 +3,36 @@
 const TIERS = ['N', 'R', 'SR', 'SSR', 'UR'];
 
 const GRADES = {
-  sue:  { name: '末吉',   tier: 0, rate: 18,  mood: 'mid',  style: 0, c: ['#8fbf6a', '#12240f', '#f2f5e3'], ink: '#12240f' },
-  sho:  { name: '小吉',   tier: 0, rate: 20,  mood: 'mid',  style: 0, c: ['#b9a0f2', '#1d1140', '#f6f0ff'], ink: '#1d1140' },
-  kichi:{ name: '吉',     tier: 0, rate: 20,  mood: 'mid',  style: 0, c: ['#5aa9ff', '#06204a', '#eef7ff'], ink: '#06204a' },
-  kyo:  { name: '凶',     tier: 0, rate: 9,   mood: 'bad',  style: 0, c: ['#8d919c', '#14161c', '#e4e6ea'], ink: '#14161c' },
-  chu:  { name: '中吉',   tier: 1, rate: 16,  mood: 'good', style: 1, c: ['#0a1c66', '#2a63ff', '#dfe8ff'], ink: '#fff' },
-  dai:  { name: '大吉',   tier: 2, rate: 8,   mood: 'good', style: 2, c: ['#b80f1e', '#5a0410', '#ffd66b'], ink: '#fff3cf' },
-  daikyo:{name: '大凶',   tier: 2, rate: 4,   mood: 'bad',  style: 3, c: ['#050203', '#ff1a2e', '#3a0008'], ink: '#ffd9d9' },
-  baku: { name: '爆吉',   tier: 3, rate: 2.5, mood: 'good', style: 4, c: ['#ff4fb8', '#2f6bff', '#3df5a0'], ink: '#fff' },
-  mu:   { name: '虚無',   tier: 3, rate: 1.5, mood: 'void', style: 5, c: ['#000', '#fff', '#888'], ink: '#d9d9e6' },
-  kami: { name: '神引き', tier: 4, rate: 1,   mood: 'god',  style: 6, c: ['#fff', '#ffd98a', '#c9f'], ink: '#3a2500' },
+  sue:  { name: '末吉',   tier: 0, rate: 9,  mood: 'mid',  style: 0, c: ['#8fbf6a', '#12240f', '#f2f5e3'], ink: '#12240f' },
+  sho:  { name: '小吉',   tier: 0, rate: 12,  mood: 'mid',  style: 0, c: ['#b9a0f2', '#1d1140', '#f6f0ff'], ink: '#1d1140' },
+  kichi:{ name: '吉',     tier: 0, rate: 13,  mood: 'mid',  style: 0, c: ['#5aa9ff', '#06204a', '#eef7ff'], ink: '#06204a' },
+  kyo:  { name: '凶',     tier: 0, rate: 6,   mood: 'bad',  style: 0, c: ['#8d919c', '#14161c', '#e4e6ea'], ink: '#14161c' },
+  chu:  { name: '中吉',   tier: 1, rate: 18,  mood: 'good', style: 1, c: ['#0a1c66', '#2a63ff', '#dfe8ff'], ink: '#fff' },
+  dai:  { name: '大吉',   tier: 2, rate: 16,   mood: 'good', style: 2, c: ['#b80f1e', '#5a0410', '#ffd66b'], ink: '#fff3cf' },
+  daikyo:{name: '大凶',   tier: 2, rate: 9,   mood: 'bad',  style: 3, c: ['#050203', '#ff1a2e', '#3a0008'], ink: '#ffd9d9' },
+  baku: { name: '爆吉',   tier: 3, rate: 8, mood: 'good', style: 4, c: ['#ff4fb8', '#2f6bff', '#3df5a0'], ink: '#fff' },
+  mu:   { name: '虚無',   tier: 3, rate: 5, mood: 'void', style: 5, c: ['#000', '#fff', '#888'], ink: '#d9d9e6' },
+  kami: { name: '神引き', tier: 4, rate: 4,   mood: 'god',  style: 6, c: ['#fff', '#ffd98a', '#c9f'], ink: '#3a2500' },
 };
-const PITY = 20; // この回数までに必ず SSR 以上
+const PITY = 8; // この回数までに必ず SSR 以上
+const RISE = .4; // 神引きが出ないまま1枚引くごとに、神引きの率に足す％（出たら元に戻る）
+// 期待の光：運勢ごとに、最後に残る色の出やすさ［青, 緑, 赤, 金, 虹］。虹は SSR 以上だけ
+const LIGHTS = {
+  n: [60, 30, 9, 1, 0], chu: [28, 42, 25, 5, 0], dai: [8, 28, 42, 22, 0], daikyo: [12, 24, 44, 20, 0],
+  baku: [3, 12, 30, 35, 20], mu: [10, 12, 26, 34, 18], kami: [4, 8, 24, 34, 30],
+};
+// 画面を横切るあおり。色ごと
+const SHOUTS = [
+  ['おや？', 'いま、動いた？', 'ちょっと待って'],
+  ['まだ何かある', '息、止めて', 'みんな寄って'],
+  ['だれか録画して', '手汗、ふいた？', 'これは来るかも'],
+  ['全員、画面を見て', '声を出す準備', 'もう引き返せない'],
+  ['確定です', '当たっています', 'おめでとう、先に言う'],
+];
+// パックの印刷が書き変わるとき
+const LABELS = [['たぶん一枚入り', 'だれかの一枚入り', 'あやしい一枚入り'], ['とんでもない一枚入り', 'さわがしい一枚入り', '開けてはいけない一枚入り']];
+// 大当たりのあとの称号
+const CROWNS = { baku: ['爆発、成功', '花火いらず', '近所迷惑な引き'], mu: ['無を引き当てた', '何もないが、当たった', '虚無に選ばれし者'], kami: ['本日の主役', '神に見つかった', '一生分の自慢'] };
 
 // 絵柄：100×100 のマスに描くシルエット。w=塗る k=くりぬく W/K+太さ=線、@x,y,r=円、#x,y,w,h,r=角丸
 const rays = (n, a, b, w, off = 0) => 'W' + w + Array.from({ length: n }, (_, i) => {
