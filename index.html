@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>神引きおみくじ</title>
+<meta name="claude:search" content="Japanese omikuji (fortune) party game for phones. Tear open a holographic foil card pack, flip the card, and get one of ten fortunes from 凶 to the 1% 神引き, with short comic readings and a conversation topic. Black screen with iridescent contour lines; 88 collectible cards, drop rates, a card album and a daily best pull. おみくじ, ガチャ, トレカ開封, 占い, 話題カード.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Antique+B1&family=WDXL+Lubrifont+JP+N&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+Tokumin:wght@800&family=Shippori+Mincho+B1:wght@800&family=Yuji+Mai&family=Reggae+One&family=Hina+Mincho&display=swap&text=%E7%A5%9E%E5%BC%95%E3%81%8D%E5%A4%A7%E5%90%89%E5%87%B6%E7%88%86%E8%99%9A%E7%84%A1123">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<main id="home">
+  <header>
+    <h1>神引き</h1>
+    <button id="sound" class="plain" aria-pressed="true">音あり</button>
+  </header>
+  <button id="best" class="plain"></button>
+  <div id="packs" tabindex="0" aria-label="パックをえらぶ。左右にスワイプ"></div>
+  <div class="foot">
+    <button id="turn" class="plain"></button>
+    <button id="choose" class="main">このパックを開ける</button>
+    <p id="pity"></p>
+    <nav>
+      <button data-sheet="album">図鑑 <span id="nOwned"></span></button>
+      <button data-sheet="log">みんなの結果</button>
+      <button data-sheet="rates">排出率</button>
+    </nav>
+  </div>
+</main>
+
+<section id="tear" hidden>
+  <canvas id="tearCv" aria-hidden="true"></canvas>
+  <p id="tearHint" class="hint">パックの上を、横になぞって破る</p>
+  <button id="autoTear" class="plain">なぞらずに破る</button>
+</section>
+
+<section id="play" hidden>
+  <div class="page" id="p1">
+    <p id="who"></p>
+    <div id="slot">
+      <div id="card" tabindex="0" role="button" aria-label="カードをめくる">
+        <div class="inner">
+          <canvas class="back" id="backCv"></canvas>
+          <div class="face" id="face">
+            <canvas id="cardCv"></canvas>
+            <div class="no"><b id="cTier"></b><span id="cNo"></span></div>
+            <div class="grade" id="cGrade"></div>
+            <div class="txt"><h2 id="cTitle"></h2><p id="cText"></p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p id="stageHint" class="hint"></p>
+  </div>
+  <div class="page" id="p2">
+    <h3>きょうの占い</h3>
+    <dl id="fortune"></dl>
+    <div id="lucky"><span>ラッキーアイテム</span><b></b></div>
+  </div>
+  <div class="page" id="p3">
+    <h3 id="topicWho"></h3>
+    <div id="topic"><span id="topicCat"></span><p id="topicText"></p></div>
+    <div class="two"><button id="reTopic" class="sub">話題を引き直す</button><button id="passTopic" class="sub">ほかの人にも振る</button></div>
+  </div>
+</section>
+<div id="bar" hidden>
+  <button id="hop" class="plain">とばして次へ</button>
+  <button id="copy" class="sub" hidden>結果をコピー</button>
+  <button id="next" class="main">次へ</button>
+</div>
+
+<div id="doors" aria-hidden="true"><i></i><i></i></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="slam" aria-live="polite"></div>
+<div id="veil" aria-hidden="true"></div>
+<button id="skip" class="plain" hidden>とばす</button>
+
+<dialog id="players"><form method="dialog"><button class="x" aria-label="閉じる">閉じる</button></form>
+  <h2>だれが引く？</h2>
+  <p class="note">名前を入れると、引くたびに順番が回ります。名前をタップすると、その人の番になります。</p>
+  <ul id="plist"></ul>
+  <form id="padd"><input id="pname" maxlength="8" placeholder="名前（8文字まで）" autocomplete="off" enterkeyhint="done" aria-label="名前"><button class="main">追加</button></form>
+</dialog>
+<dialog id="album"><form method="dialog"><button class="x">閉じる</button></form>
+  <h2>図鑑</h2><p class="note" id="albumNote"></p><div id="grid"></div></dialog>
+<dialog id="viewer"><form method="dialog"><button class="x">閉じる</button></form>
+  <div id="vslot"></div><p id="vnote" class="note"></p><button id="replay" class="sub">登場シーンをもう一度見る</button></dialog>
+<dialog id="log"><form method="dialog"><button class="x">閉じる</button></form>
+  <h2>みんなの結果</h2><div id="logBody"></div></dialog>
+<dialog id="rates"><form method="dialog"><button class="x">閉じる</button></form>
+  <h2>排出率</h2><div id="rateBody"></div></dialog>
+
+<noscript>このページはJavaScriptを使います。</noscript>
+<script src="data.js"></script>
+<script src="breaks.js"></script>
+<script src="gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
